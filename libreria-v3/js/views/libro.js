@@ -121,7 +121,7 @@ function filmstrip() {
   let a = Math.max(1, L.n - Math.floor(W / 2)); const z = Math.min(dk, a + W - 1); a = Math.max(1, z - W + 1);
   let h = '';
   if (a > 1) h += `<button type="button" class="fs-more" data-n="1" aria-label="Ir a la primera lámina">1…</button>`;
-  for (let n = a; n <= z; n++) h += `<button type="button" class="fs${n === L.n ? ' on' : ''}" data-n="${n}" aria-label="Lámina ${n}"${n === L.n ? ' aria-current="true"' : ''}><img src="${slideURL(L.b.id, n)}" alt="" loading="lazy" decoding="async" width="160" height="89"></button>`;
+  for (let n = a; n <= z; n++) h += `<button type="button" class="fs${n === L.n ? ' on' : ''}" data-n="${n}" aria-label="Lámina ${n}"${n === L.n ? ' aria-current="true"' : ''}><img src="libreria-v3/img/th/${encodeURIComponent(L.b.id)}/${String(n).padStart(2, '0')}.webp" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${slideURL(L.b.id, n)}'}" alt="" loading="lazy" decoding="async" width="160" height="89"></button>`;
   if (z < dk) h += `<button type="button" class="fs-more" data-n="${dk}" aria-label="Ir a la última lámina">…${dk}</button>`;
   fs.innerHTML = h;
   const on = $('.fs.on', fs); if (on) fs.scrollLeft = Math.max(0, on.offsetLeft - fs.clientWidth / 2 + on.clientWidth / 2);
