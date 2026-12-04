@@ -38,7 +38,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{background:var(--wall) var(--fabric);color:var(--ink);font-family:var(--serif);
   -webkit-font-smoothing:antialiased;transition:background-color .5s}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-#probe{position:fixed;visibility:hidden;pointer-events:none;
+#probe{position:fixed;inset:0;visibility:hidden;pointer-events:none;
   padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 .segp{position:fixed;visibility:hidden;pointer-events:none;height:1px}
 #segA{left:env(viewport-segment-left 0 0,-9px);width:env(viewport-segment-width 0 0,0px);top:env(viewport-segment-top 0 0,-9px);height:env(viewport-segment-height 0 0,0px)}
@@ -124,6 +124,8 @@ body.night .dc{background:linear-gradient(160deg,rgba(201,143,143,.22),rgba(201,
 #loading svg{width:180px;color:var(--gold)}
 
 /* ── chrome ── */
+#railband{position:fixed;top:0;bottom:0;right:0;width:0;background:var(--wall);pointer-events:none;transition:background-color .5s}
+body:not(.hasrail) #railband{display:none}
 #bar{position:fixed;z-index:20;display:flex;align-items:center;gap:2px;padding:5px 8px;border-radius:999px;
   background:var(--chrome);border:1px solid rgba(184,147,90,.6);box-shadow:0 10px 28px -10px var(--shadow),0 0 0 4px rgba(184,147,90,.10);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:opacity .3s,transform .3s;font-family:var(--display)}
@@ -258,7 +260,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 </style>
 </head>
 <body>
-<div id="probe"></div><div id="segA" class="segp"></div><div id="segB" class="segp"></div><div id="segC" class="segp"></div>
+<div id="railband"></div><div id="probe"></div><div id="segA" class="segp"></div><div id="segB" class="segp"></div><div id="segC" class="segp"></div>
 
 <div id="loading">
   <svg viewBox="0 0 240 30"><use href="#fil"/></svg>
@@ -363,10 +365,14 @@ async function loadBible(){
 const G={mode:'single',pages:[],spine:null,dock:null,fs:20,perView:1};
 function mm(q){try{return matchMedia(q).matches}catch(e){return false}}
 function readSafe(){
-  const o=Q.get('safe'); if(o){const a=o.split(',').map(Number);return{t:a[0]||0,r:a[1]||0,b:a[2]||0,l:a[3]||0}}
+  const o=Q.get('safe'); if(o){if(Q.get('safelate')&&performance.now()<+Q.get('safelate'))return{t:0,r:0,b:0,l:0};const a=o.split(',').map(Number);return{t:a[0]||0,r:a[1]||0,b:a[2]||0,l:a[3]||0}}
   const cs=getComputedStyle($('#probe'));
   return{t:parseFloat(cs.paddingTop)||0,r:parseFloat(cs.paddingRight)||0,b:parseFloat(cs.paddingBottom)||0,l:parseFloat(cs.paddingLeft)||0};
 }
+function viewSize(){const r=$('#probe').getBoundingClientRect();return{W:Math.round(r.width)||innerWidth,H:Math.round(r.height)||innerHeight}}
+let geoSig='';
+function sigNow(){const v=viewSize(),a=readSafe();return [v.W,v.H,a.t,a.r,a.b,a.l].map(Math.round).join(',')}
+function recheck(){if(laidOut&&sigNow()!==geoSig)layout()}
 function readSegments(){
   if(window.viewportSegments && window.viewportSegments.length>1)
     return Array.from(window.viewportSegments).map(r=>({x:r.x,y:r.y,w:r.width,h:r.height}));
@@ -377,7 +383,7 @@ function readSegments(){
 function posture(){try{return navigator.devicePosture?navigator.devicePosture.type:null}catch(e){return null}}
 
 function computeGeometry(){
-  const W=innerWidth,H=innerHeight,sa=readSafe();
+  const vs=viewSize(),W=vs.W,H=vs.H,sa=readSafe();
   const segs=readSegments(), post=posture();
   const hSeg=mm('(horizontal-viewport-segments: 2)')||(segs&&Math.abs(segs[0].y-segs[1].y)<2&&segs[1].x>segs[0].x);
   const vSeg=mm('(vertical-viewport-segments: 2)')||(segs&&Math.abs(segs[0].x-segs[1].x)<2&&segs[1].y>segs[0].y);
@@ -389,13 +395,18 @@ function computeGeometry(){
   // Con riel: la página llena la pantalla (margen mínimo) y el riel vive en la franja derecha que iOS ya reserva
   // (safe-area-inset-right, bajo el estado/Dynamic Island). Si el navegador no reporta franja, se usa una de 48 px.
   if(rail) m=3;
-  const sysR=sa.r>=36, RW=rail?(sysR?sa.r:Math.round(clamp(Math.min(W,H)*.11,44,52))):0;
-  const box={x:sa.l+m,y:sa.t+m,w:W-sa.l-(sysR?sa.r:0)-2*m-(rail&&!sysR?RW-m:0),h:H-sa.t-sa.b-2*m};
-  // Foto real de Samuel (5-nov): en la pantalla exterior la franja derecha trae cámara arriba y hora+wifi debajo (~primer 28%);
-  // el hueco libre de la franja empieza ahí. Abajo la esquina es muy redondeada → se deja aire.
-  const railTop=sysR?Math.round(Math.max(sa.t,H*(mode==='single'?.30:.16))):box.y;
-  const railBot=H-sa.b-(sysR?Math.round(RW*.45):m);
-  const railBox=rail?{x:W-(sysR?sa.r:RW),y:railTop,w:RW,h:railBot-railTop}:null;
+  // Foto real 03-dic: iOS NO le dio la franja a la web (inset 0; la vista acaba donde empieza la franja). Sin umbrales frágiles:
+  // · iOS da franja (inset ≥ 8, aunque sea chica) → el riel vive DENTRO, desde el 30% (cerrado) / 16% (abierto), bajo hora/wifi.
+  // · no la da → riel pegado a la orilla derecha (junto a la franja del sistema, sobre banda lisa del mismo color).
+  // La página termina siempre antes del riel. El riel se ancla con CSS a right:0 (ver placeChrome).
+  const inStrip=rail&&sa.r>=8;
+  const RW=rail?(inStrip?Math.round(Math.max(sa.r,40)):Math.round(clamp(Math.min(W,H)*.11,44,52))):0;
+  const box={x:sa.l+m,y:sa.t+m,w:W-sa.l-(rail?RW:sa.r)-2*m,h:H-sa.t-sa.b-2*m};
+  const railTop=inStrip?Math.round(Math.max(sa.t,H*(mode==='single'?.30:.16))):box.y;
+  const railBot=H-sa.b-(inStrip?Math.round(RW*.45):m);
+  const railBox=rail?{x:W-RW,y:railTop,w:RW,h:railBot-railTop}:null;
+  const scrW=W<H?Math.min(screen.width,screen.height):Math.max(screen.width,screen.height);
+  const railKind=!rail?null:inStrip?'franja':(scrW-W>=24?'angosta':'orilla');
   const pages=[];let spine=null,dock=null;
   if(mode==='spread'){
     let foldL=W/2,foldR=W/2;
@@ -416,7 +427,7 @@ function computeGeometry(){
     pages.push({x:railBox?box.x+box.w-pw:box.x+(box.w-pw)/2,y:box.y,w:pw,h:box.h,side:''});
   }
   pages.forEach(p=>{p.x=Math.round(p.x);p.y=Math.round(p.y);p.w=Math.floor(p.w);p.h=Math.floor(p.h)});
-  return{mode,pages,spine,dock,sa,W,H,rail:railBox};
+  return{mode,pages,spine,dock,sa,W,H,rail:railBox,railKind};
 }
 
 /* ═══════════ Marco de boiserie (SVG generado al tamaño exacto) ═══════════ */
@@ -582,7 +593,7 @@ function visibleVerse(v){const pg=pageOfVerse(v);return pg>=P.page&&pg<P.page+G.
 let laidOut=false;
 function layout(){
   const anchor=(TTS.on&&TTS.id===P.id&&TTS.c===P.c)?TTS.v:S.v;
-  const g=computeGeometry(); Object.assign(G,g); G.perView=g.pages.length;
+  const g=computeGeometry(); Object.assign(G,g); G.perView=g.pages.length; geoSig=sigNow();
   document.body.dataset.mode=g.mode;
   buildPages(); sizePages();
   if(BIBLE){ P.id=null; renderChapter(S.book,S.ch); showPage(pageOfVerse(anchor),false,anchor); }
@@ -597,10 +608,13 @@ function placeChrome(){
   bar.classList.toggle('rail',!!G.rail);
   pl.classList.toggle('show',TTS.on&&!G.rail);
   if(G.rail){
-    Object.assign(bar.style,{left:G.rail.x+'px',top:G.rail.y+'px',bottom:'auto',width:G.rail.w+'px',height:G.rail.h+'px'});
-  }else{ bar.style.width='';bar.style.height=''; }
+    const rw=`max(env(safe-area-inset-right,0px),${G.rail.w}px)`;
+    Object.assign(bar.style,{left:'auto',right:'0px',top:G.rail.y+'px',bottom:'auto',width:rw,height:G.rail.h+'px'});
+    $('#railband').style.width=`max(env(safe-area-inset-right,0px),${G.rail.w+(G.pages[G.pages.length-1]?Math.max(0,G.W-G.rail.w-(G.pages[G.pages.length-1].x+G.pages[G.pages.length-1].w)):0)}px)`;
+  }else{ bar.style.width='';bar.style.height='';bar.style.right=''; }
+  document.body.classList.toggle('hasrail',!!G.rail); document.body.dataset.rail=G.railKind||'';
   const place=(el,area,bottomOff)=>{
-    el.style.left='0';el.style.top='auto';
+    el.style.left='0';el.style.right='';el.style.top='auto';
     const w=el.offsetWidth;
     el.style.left=Math.round(area.x+(area.w-w)/2)+'px';
     el.style.bottom=Math.round(innerHeight-(area.y+area.h)+bottomOff)+'px';
@@ -790,12 +804,12 @@ function voiceSheetHTML(){
     <div class="row"><button class="chip" data-tts="diag">Prueba básica de sonido</button></div>
     <p class="small" id="diag" style="white-space:pre-line">${diagText()}</p></div>`;
 }
-const APPV="2.0-propuesta";
+const APPV="2.0.1";
 const DIAG={last:'—'};
 function diagText(){
   const sa=!!window.speechSynthesis, all=sa?speechSynthesis.getVoices():[], es=all.filter(v=>/^es/i.test(v.lang));
   const mode=(navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)?'ícono de inicio (app)':'pestaña de Safari';
-  return `Versión ${APPV} · abierto desde: ${mode}\nVoz web disponible: ${sa?'sí':'NO'} · voces: ${all.length} (español: ${es.length})\nÚltimo evento: ${DIAG.last}\nPantalla: ${innerWidth}×${innerHeight} · franja (arriba,der,abajo,izq): ${(()=>{const r=readSafe();return [r.t,r.r,r.b,r.l].map(Math.round).join(',')})()} · ${screen.width}×${screen.height} · riel: ${(typeof G!=="undefined"&&G.rail)?Math.round(G.rail.x)+','+Math.round(G.rail.y)+' '+Math.round(G.rail.w)+'×'+Math.round(G.rail.h):'—'}`;
+  return `Versión ${APPV} · abierto desde: ${mode}\nVoz web disponible: ${sa?'sí':'NO'} · voces: ${all.length} (español: ${es.length})\nÚltimo evento: ${DIAG.last}\nPantalla: ${innerWidth}×${innerHeight} · franja (arriba,der,abajo,izq): ${(()=>{const r=readSafe();return [r.t,r.r,r.b,r.l].map(Math.round).join(',')})()} · ${screen.width}×${screen.height} · vista ${viewSize().W}×${viewSize().H} · riel ${(typeof G!=="undefined"&&G.railKind)||'—'}: ${(typeof G!=="undefined"&&G.rail)?Math.round(G.rail.x)+','+Math.round(G.rail.y)+' '+Math.round(G.rail.w)+'×'+Math.round(G.rail.h):'—'}`;
 }
 function diagLog(x){DIAG.last=x;const d=document.getElementById('diag');if(d)d.textContent=diagText()}
 function basicTest(){
@@ -891,6 +905,10 @@ function listenPosture(){
   ['(horizontal-viewport-segments: 2)','(vertical-viewport-segments: 2)'].forEach(q=>{try{matchMedia(q).addEventListener('change',relayout)}catch(e){}});
   try{navigator.devicePosture&&navigator.devicePosture.addEventListener('change',relayout)}catch(e){}
   try{window.visualViewport&&visualViewport.addEventListener('resize',relayout)}catch(e){}
+  const again=()=>{recheck();setTimeout(recheck,300);setTimeout(recheck,1000)};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)again()});
+  addEventListener('pageshow',again); addEventListener('focus',recheck);
+  [300,1000,2500].forEach(t=>setTimeout(recheck,t));
 }
 (async function init(){
   setTheme(S.theme);
