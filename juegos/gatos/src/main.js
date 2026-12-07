@@ -1820,17 +1820,21 @@ async function main() {
   const isBoss = () => rooms().some(R => R.blocks.some(b => b.patrol));
   // RETO DEL DÍA (AB2 Daily Challenge): cada día un nivel ya ganado (o 1-1 si eres nuevo) con un SOLO tipo de gato para todas las cartas
   // (+1 carta de colchón). La primera victoria del día da +1 hechizo. Fecha local; ?daydate=AAAA-MM-DD para pruebas.
-  let daily = null; const DAILY_KEY = 'gatos.daily', DAILY_CATS = ['mako', 'omi', 'miu'];
+  let daily = null, modRoom = -1; const DAILY_KEY = 'gatos.daily', DAILY_CATS = ['mako', 'omi', 'miu'];
+  // MODIFICADOR del reto (como los retos temáticos de AB2): algunos días la fortaleza arranca CONGELADA (ventisca gratis en cada sala,
+  // todo frágil) o TODOS LOS RATONES CON CASCO (ratoncitos → dedal, más duros). ?daymod=ice|helmet|none para pruebas.
+  const DAILY_MODS = [null, 'ice', 'helmet'], MOD_TXT = {ice: '¡FORTALEZA CONGELADA!', helmet: '¡TODOS CON CASCO!'};
   const dayStr = () => { const q = new URLSearchParams(location.search).get('daydate'); if (q) return q; const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const dayHash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   function dailyInfo() {
     const date = dayStr(), h = dayHash('gatos' + date), won = LEVELS.filter(id => id !== LEVELS[LEVELS.length - 1] && (() => { try { return !!localStorage.getItem('gatos.best.' + id); } catch (e) { return false; } })());
-    const pool = won.length ? won : ['1-1'], id = pool[h % pool.length], cat = DAILY_CATS[(h >>> 8) % 3];
+    const pool = won.length ? won : ['1-1'], id = pool[h % pool.length], cat = DAILY_CATS[(h >>> 8) % 3], qm = new URLSearchParams(location.search).get('daymod');
+    const mod = qm ? (qm === 'none' ? null : qm) : won.length ? DAILY_MODS[(h >>> 16) % DAILY_MODS.length] : null;   // el primer reto (nivel 1-1) siempre normal
     let done = false, st = null; try { done = localStorage.getItem(DAILY_KEY) === date; st = JSON.parse(localStorage.getItem(DAILY_KEY + 'Streak') || 'null'); } catch (e) {}
     // racha: días seguidos cumpliendo el reto (se rompe si te saltas un día); cada 3.er día de racha el premio es doble
     const [y, mo, dd] = date.split('-').map(Number), yd = new Date(y, mo - 1, dd - 1), yest = `${yd.getFullYear()}-${String(yd.getMonth() + 1).padStart(2, '0')}-${String(yd.getDate()).padStart(2, '0')}`;
     const streak = st && (st.last === date || st.last === yest) ? st.n : 0, next = st && st.last === yest ? st.n + 1 : st && st.last === date ? st.n : 1;
-    return {date, id, cat, n: (levels[id]?.cats?.length || 3) + 1, done, day: +date.slice(8, 10), name: levels[id]?.name || id, streak, next, big: !done && next % 3 === 0};
+    return {date, id, cat, n: (levels[id]?.cats?.length || 3) + 1, done, day: +date.slice(8, 10), name: levels[id]?.name || id, streak, next, big: !done && next % 3 === 0, mod};
   }
   const startDaily = () => { daily = dailyInfo(); buildLevel(daily.id, true); };
   const spellOk = () => !spell.used && !isBoss();
@@ -2373,14 +2377,14 @@ async function main() {
   SPELLS.push({id: ICE_ID, avail: iceAvail, make: makeIceCard});
   const frzOk = d => !d.dead && !d.enter && !d.frz && !d.patrol && d.mat !== 'robot';
   let frzN = 0; const frzLog = [];
-  function castIce() {
-    if (state !== 'ready' || !iceAvail() || !onSling || onSling.hop || sling.aiming || ui.cardOpen || cam.mode === 'flyover') return false;
+  function castIce(free) {
+    if (state !== 'ready' || !(free === true ? !isBoss() : iceAvail()) || !onSling || onSling.hop || sling.aiming || ui.cardOpen || cam.mode === 'flyover') return false;
     const live = dyn.filter(frzOk); if (!live.length) return false;
     if (sling.held) { sling.held = false; sling.pull = {x: 0, y: 0}; sling.pv = {x: 0, y: 0}; }
-    spell.used = true; spell.kind = 'ice'; iceInv--; saveIce(); tutDone = true; state = 'spell'; roomShots += 3;
+    spell.kind = 'ice'; state = 'spell'; roomShots += 3; if (free !== true) { spell.used = true; iceInv--; saveIce(); tutDone = true; }   // modificador del reto: gratis y no gasta el hechizo del nivel
     const xs = live.map(d => d.body.position.x), x0 = Math.min(...xs) - 90, x1 = Math.max(...xs) + 90;
     spell.run = {type: 'ice', t: 0, balls: [], x0, x1, N: Math.max(3, Math.min(ICE_N, Math.round((x1 - x0) / 230))), n: 0, next: SWEEP * 0.7, still: 0, said: 0, flk: 0, gust: 0};
-    ui.banner('¡VENTISCA!', 'HECHIZO'); SFX.whoosh(); SFX.blizzard(); setTimeout(() => SFX.fanfare(), 120);
+    if (free === true) ui.banner(MOD_TXT.ice, 'RETO DEL DÍA'); else ui.banner('¡VENTISCA!', 'HECHIZO'); SFX.whoosh(); SFX.blizzard(); setTimeout(() => SFX.fanfare(), 120);
     const zk = Math.max(1, Math.min(1.7, (LEVEL_W + 200) / (x1 - x0 + 700))), z = cam.fitZoom * zk;
     cam.follow({position: {x: (x0 + x1) / 2, y: GROUND - cam.sh / z * 0.36}}, zk);
     queue.forEach(q => { q.alert = 1.2; q.shiver = 1.4; });                  // los gatos de la fila también sienten el frío
@@ -2798,6 +2802,8 @@ async function main() {
   function updateTurn(dt) {
     sling.update(dt); updateSpell(dt); iceTick(dt);
     if (state === 'loading' && onSling && !onSling.hop) state = 'ready';
+    // reto del día CONGELADO: al primer momento listo de cada sala cae la ventisca sola (sin carta, sin gastar inventario)
+    if (state === 'ready' && daily?.mod === 'ice' && modRoom !== roomIdx && onSling && !onSling.hop && !ui.cardOpen && !sling.aiming && cam.mode !== 'flyover') { modRoom = roomIdx; castIce(true); }
     // GATO NUEVO (AB2): la primera vez que cada gato sube a la resortera sale su carta con el poder (el juego se pausa)
     if (state === 'ready' && onSling && !onSling.hop && !ui.cardOpen && CARDS && !metCats.has(onSling.name)) {
       metCats.add(onSling.name); try { localStorage.setItem('gatos.met', JSON.stringify([...metCats])); } catch (e) {} ui.card(onSling.name); }
@@ -3012,8 +3018,8 @@ async function main() {
     booms.length = rockets.length = 0; warnedTnt = warnedPort = warnedFl = false; score = shownScore = 0; resetHudStars(); resultsShown = false; started = 0; slow = 0; slowVig = 0; slowVigSp.visible = false; bloomP = null; bloomSp.visible = false; screenFlash = 0; lastFocus = 0; laughAll = 0; endT = 0;
     state = 'intro'; onSling = null; flying = null; aimPtr = null; aimHold = aimNerv = aimPeak = 0; aimPrev = false; sling.aiming = sling.held = false; sling.pull = {x: 0, y: 0}; sling.pouch = {...sling.rest}; sling.pv = {x: 0, y: 0};
     roomIdx = 0; roomShots = 0; stampT = null; stamp.visible = false; roomSp.length = 0; ui.setRooms(rooms().length, 0);
-    buildRoom(level, fly); syncFloors();
     if (daily && daily.id !== id) daily = null;
+    modRoom = -1; buildRoom(level, fly); syncFloors();
     const lvCats = daily ? Array(daily.n).fill(daily.cat) : level.cats;
     lvCats.forEach((n, i) => {
       const t = catT[n].calm, sp = new Sprite(t.tex); sp.anchor.set(t.ax, t.ay); sp.scale.set(0.5);
@@ -3025,7 +3031,7 @@ async function main() {
     cam.snapRest();
     ui.hideBanner();
     if (fly) { cam.flyover(fortX, SLING.x, () => { ui.hideBanner(); if (state === 'intro') { state = 'between'; turnWait = 0.2; } }, dyn.some(d => d.enter) ? 1.3 : 0);
-      const w = level.world || 1; if (daily) ui.banner('¡RETO DEL DÍA!', `${level.name} · ¡SOLO ${daily.cat.toUpperCase()}!`); else ui.banner(level.name, `MUNDO ${w} · ${WORLDS[w - 1].name}`); }
+      const w = level.world || 1; if (daily) ui.banner('¡RETO DEL DÍA!', daily.mod ? `¡SOLO ${daily.cat.toUpperCase()}! · ${MOD_TXT[daily.mod]}` : `${level.name} · ¡SOLO ${daily.cat.toUpperCase()}!`); else ui.banner(level.name, `MUNDO ${w} · ${WORLDS[w - 1].name}`); }
     else { state = 'between'; turnWait = 0.35; }
     for (const t of staleTex.splice(0)) if (t && !t.destroyed) t.destroy(true);
   }
@@ -4487,6 +4493,7 @@ async function main() {
         if (fly) { dyn[dyn.length - 1].enter = {t: 0, y: cy, ry: 0}; bar.alpha = 0; Body.setPosition(body, {x: b.x, y: cy - ENTER_DROP}); } }
     });
     R.mice.forEach(m => {
+      if (daily?.mod === 'helmet' && m.k === 'small') m = {...m, k: 'thimble'};   // reto ¡TODOS CON CASCO!
       const body = Bodies.circle(m.x, GROUND - m.y, m.r * 0.92, {density: 0.0012, friction: 0.8, restitution: 0.05, label: 'mouse'});
       Sleeping.set(body, true);
       // la Rata Jefa va montada en la aspiradora: despierta, sin rodar (se desliza con la fricción)
@@ -4575,7 +4582,7 @@ async function main() {
   });
   let hatDirty = false; const QS0 = new URLSearchParams(location.search);
   const menus = new Menus(app, {
-    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv,
+    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv, modTex: {ice: blizTex, helmet: mouseTex('thimble', 50, 'normal')},
     onPlay: id => { daily = null; buildLevel(id, true); }, getDaily: dailyInfo, onDaily: startDaily,
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },
     getHat: n => hats[n] || 'none', onHat: (n, h) => { setHat(n, h); hatDirty = true; }, allHats: QS0.has('allhats'),
