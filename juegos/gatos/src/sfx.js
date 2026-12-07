@@ -384,3 +384,7 @@ export function aww(pitch = 1) { if (!ok('aww', 0.8)) return; const t = ctx.curr
   tone(t, 392 * pitch, 'triangle', 0.1, 0.26, 370 * pitch); tone(t + 0.24, 349 * pitch, 'triangle', 0.1, 0.26, 330 * pitch);
   tone(t + 0.48, 311 * pitch, 'triangle', 0.11, 0.6, 233 * pitch); tone(t + 0.48, 156 * pitch, 'sine', 0.05, 0.6, 117 * pitch);
   noise(t + 0.55, 0.5, 'lowpass', 900, 0.7, 0.06, 0.45, 300); }
+// globo de helio asustado al que le apuntas: rechinido de hule frotado ("iiik-iik") con vibrato + chirrido de fricción
+export function rubberEek() { if (!ok('reek', 0.4)) return; const t = ctx.currentTime;
+  for (let i = 0; i < 3; i++) { const t0 = t + i * 0.085, f = rnd(820, 1000) + i * 140; tone(t0, f, 'square', 0.022, 0.07, f * 1.35); noise(t0, 0.06, 'bandpass', f * 2.2, 9, 0.05, 0.05); }
+  tone(t + 0.27, 1500, 'triangle', 0.025, 0.14, 1900); }
