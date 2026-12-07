@@ -538,7 +538,7 @@ async function main() {
     const occ = Composite.allBodies(engine.world).filter(b => !b.isSensor && !b.trapF && b.label !== 'cat' && b.label !== 'mouse' && b.label !== 'ground');
     for (let i = 0; i < 300; i++) { vy += G * h; x += vx * h; y += vy * h;
       if (y > GROUND - CAT_R * 0.6 || x > BOUNDS.x1 || y > BOUNDS.y1) return null;
-      for (const F of flowers) if (!F.hold && Math.hypot(x - F.x, y - F.y) < F.r * 0.85 + CAT_R * 0.5) return F;
+      for (const F of flowers) if (!F.hold || F.frz && Math.hypot(x - F.x, y - F.y) < F.r * 0.85 + CAT_R * 0.5) return F;
       if (x > SLING.x + 200 && Query.point(occ, {x, y}).length) return null; }
     return null;
   }
@@ -546,7 +546,7 @@ async function main() {
     if (!flying || flying.exploded || flying.fade || flying.gulp || flying.loop) return null;
     const p = flying.body.position, v = flying.body.velocity, sp = Math.hypot(v.x, v.y); if (sp < 1) return null;
     const ux = v.x / sp, uy = v.y / sp;
-    for (const F of flowers) { if (F.hold) continue; const dx = F.x - p.x, dy = F.y - p.y, al = dx * ux + dy * uy;
+    for (const F of flowers) { if (F.hold || F.frz) continue; const dx = F.x - p.x, dy = F.y - p.y, al = dx * ux + dy * uy;
       if (al < 0 || al > F.r * 5) continue; if (Math.abs(dx * uy - dy * ux) < F.r * 0.85 + CAT_R * 0.4) return F; }
     return null;
   }
@@ -2207,6 +2207,76 @@ async function main() {
       SFX.iceBreak(); cutRope(r, 'pop');
     }
   }
+  // TRAGONA CONGELADA (VENTISCA): la boca se tapa con hielo y NO traga (lo que llegue rebota en la silueta sólida); la tetera y la
+  // caldera se apagan (sin flama, sin vapor, la tapa pegada), la flor tirita y echa vaho. Un golpe medio la cuartea, uno fuerte
+  // (o una explosión cerca) la descongela de un trancazo: el hielo truena en astillas y la tragona vuelve a tener hambre.
+  let trapFrzN = 0; const trapFrzLog = [];
+  function trapMouth(F) {   // tapón(es) de hielo en coordenadas del mundo: [x, y, rx, ry]
+    if (F.lv) { const o = [[F.x, F.y - F.r * 0.76, F.r * 0.46, F.r * 0.15]];
+      o.push(F.kind === 'boiler' ? [F.cx, F.cy + F.r * 0.04, F.r * 0.16, F.r * 0.11] : [F.mx, F.my, F.r * 0.15, F.r * 0.13]); return o; }
+    const ca = Math.cos(F.a), sa = Math.sin(F.a); return [[F.x + ca * F.r * 0.86, F.y + sa * F.r * 0.86, F.r * 0.42, F.r * 0.42]];
+  }
+  function iceBlob(g, x, y, rx, ry, seed) {   // pegote de hielo irregular con brillo
+    const pts = []; for (let k = 0; k < 9; k++) { const q = k / 9 * Math.PI * 2, j = 0.82 + 0.2 * Math.abs(Math.sin(k * 2.7 + seed)); pts.push(x + Math.cos(q) * rx * j, y + Math.sin(q) * ry * j); }
+    g.poly(pts).fill({color: 0xCFEFFF, alpha: 0.92}).stroke({color: 0x5FA8D8, width: 3});
+    g.moveTo(x - rx * 0.45, y - ry * 0.2).lineTo(x - rx * 0.1, y - ry * 0.5).stroke({color: 0xFFFFFF, width: 4, cap: 'round', alpha: 0.95});
+    g.circle(x + rx * 0.3, y + ry * 0.25, Math.min(rx, ry) * 0.12).fill({color: 0xFFFFFF, alpha: 0.8});
+  }
+  function freezeTrap(F) {
+    const g = new Graphics(), r = F.r, H = (F.hull || []).map(([u, v]) => [u * r, v * r]);
+    if (H.length) { const cx = H.reduce((s, p) => s + p[0], 0) / H.length, cy = H.reduce((s, p) => s + p[1], 0) / H.length, S = H.map(([x, y]) => [cx + (x - cx) * 1.07, cy + (y - cy) * 1.07]);
+      g.poly(S.flat()).fill({color: 0xDFF4FF, alpha: 0.3}).stroke({color: 0xF2FCFF, width: 6, alpha: 0.85});
+      g.poly(S.flat()).stroke({color: 0x9FD4F0, width: 2, alpha: 0.9});
+      // capita de nieve arriba y carambanitos colgando de sus orillas
+      const top = Math.min(...S.map(p => p[1])), tp = S.filter(p => p[1] < top + r * 0.16), x0 = Math.min(...tp.map(p => p[0])) - r * 0.12, x1 = Math.max(...tp.map(p => p[0])) + r * 0.12, cap = r * 0.15;
+      g.roundRect(x0, top - cap * 0.6, x1 - x0, cap, cap / 2).fill({color: 0xFFFFFF}).stroke({color: 0x9FD4F0, width: 2.5});
+      for (let x = x0 + cap * 0.6; x < x1 - cap * 0.4; x += cap * 1.1) g.circle(x, top - cap * 0.55, cap * 0.45).fill({color: 0xFFFFFF});
+      for (const [x, L] of [[x0 + cap * 0.5, r * 0.22], [x0 + cap * 1.3, r * 0.14], [x1 - cap * 0.5, r * 0.25], [x1 - cap * 1.4, r * 0.12]])
+        g.poly([x - 6, top + cap * 0.35, x + 6, top + cap * 0.35, x, top + cap * 0.35 + L]).fill({color: 0xDDF6FF}).stroke({color: 0x5FA8D8, width: 2});
+      // escarcha en las esquinas (vértices de la silueta, apuntando hacia adentro)
+      S.forEach(([x, y], k) => { if (k % 2) return; const a0 = Math.atan2(cy - y, cx - x); for (let j = -1; j <= 1; j++) g.moveTo(x, y).lineTo(x + Math.cos(a0 + j * 0.45) * r * 0.16, y + Math.sin(a0 + j * 0.45) * r * 0.16); });
+      g.stroke({color: 0xFFFFFF, width: 2.5, alpha: 0.85}); }
+    trapMouth(F).forEach(([x, y, rx, ry], k) => iceBlob(g, x - F.x, y - F.y, rx, ry, k + F.i));
+    const cg = new Graphics(); g.addChild(cg);
+    g.position.set(F.x, F.y); g.alpha = 0; actors.addChildAt(g, Math.min(actors.children.length, actors.getChildIndex(F.sp) + 1)); roomSp.push(g);
+    let plug = null; if (!F.lv) { const [px, py, pr] = trapMouth(F)[0];   // la flor: la boca (abierta, sin cuerpo) se vuelve un tapón de hielo SÓLIDO
+      plug = Bodies.circle(px, py, pr * 0.95, {isStatic: true, friction: 0.05, restitution: 0.25, label: 'trap'}); plug.trapF = F; Composite.add(engine.world, plug); shelves.push(plug); }
+    F.frz = {t: 0, g, cg, cr: 0, vaho: 0.6, chat: 0, plug}; F.want = 0; F.kick = Math.max(F.kick, 0.5); F.blinkAt = 0.05; trapFrzN++; trapFrzLog.push([F.i, F.kind || 'flor']);
+    fx.burst('snow', F.x, F.y - r * 0.5, 7, 200, {up: 90, g: 120, drag: 2, life: 0.9, size: 0.8});
+    const n0 = fx.parts.length; fx.burst('smoke', F.x, F.y, 3, 80, {up: 30, g: -30, drag: 3, life: 0.7, size: r / 160, grow: 1.6});
+    for (let i = n0; i < fx.parts.length; i++) { fx.parts[i].s.tint = 0xE6F6FF; fx.parts[i].maxA = 0.6; }
+    if (F.lv) { const n1 = fx.parts.length; fx.burst('smoke', F.x, F.y + r * 0.8, 4, 120, {dir: -Math.PI / 2, spread: 1.2, up: 60, g: -80, drag: 2.5, life: 0.8, size: r / 200, grow: 1.6});   // ¡fsss! se apaga la flama
+      for (let i = n1; i < fx.parts.length; i++) { fx.parts[i].s.tint = 0xC8C8D0; fx.parts[i].maxA = 0.55; } }
+    SFX.freeze(0.75);
+  }
+  function frzTrapStep(F, dt) {
+    const Z = F.frz; Z.t += dt; if (Z.g.destroyed) return;
+    Z.g.alpha = Math.min(1, Z.t / 0.25); const fl = Math.max(0, 1 - Z.t / 0.3), c = Math.round(185 + 70 * fl), cg = Math.round(225 + 30 * fl);
+    F.sp.tint = (c << 16) | (cg << 8) | 255;
+    Z.g.position.set(F.x + Math.sin(time * 55 + F.i) * (Z.t < 1.6 ? 1.8 : 0.6), F.y);   // tirita con todo y escarcha
+    if (Z.t > Z.vaho) { Z.vaho = Z.t + 1 + Math.random() * 0.8; const [mx, my] = trapMouth(F)[0], n0 = fx.parts.length;   // vaho por la boca tapada
+      fx.burst('smoke', mx, my - F.r * 0.1, 1, 40, {dir: -Math.PI / 2, spread: 0.6, up: 25, g: -30, drag: 2.5, life: 0.8, size: F.r / 330, grow: 1.7});
+      for (let i = n0; i < fx.parts.length; i++) { fx.parts[i].s.tint = 0xF4FBFF; fx.parts[i].maxA = 0.5; }
+      if (Z.chat++ < 2) SFX.chatter(); }
+    if (Math.random() < dt * 1.2) fx.burst('star', F.x + (Math.random() - 0.5) * F.r * 1.4, F.y + (Math.random() - 0.5) * F.r * 1.2, 1, 20, {up: 10, g: 0, drag: 3, life: 0.45, size: 0.3, tint: 0xEAF8FF});
+  }
+  function crackTrap(F, k) {   // golpe medio: se cuartea (2 cuarteaduras = se rompe); fuerte (k > 0.75): se rompe de una
+    const Z = F.frz; if (!Z || Z.gone) return; Z.cr += k > 0.75 ? 2 : 1;
+    if (Z.cr >= 2) return thawTrap(F);
+    const [mx, my, rx] = trapMouth(F)[0], ox = mx - F.x, oy = my - F.y;
+    for (let j = 0; j < 4; j++) { let a = j * 1.6 + Math.random() * 0.6, x = ox, y = oy; Z.cg.moveTo(x, y);
+      for (let s = 0; s < 3; s++) { a += (Math.random() - 0.5) * 0.9; x += Math.cos(a) * rx * 0.38; y += Math.sin(a) * rx * 0.38; Z.cg.lineTo(x, y); } }
+    Z.cg.stroke({color: 0xFFFFFF, width: 3, alpha: 0.95}); fx.burst('ice', mx, my, 4, 260, {up: 120, size: 0.45, life: 0.6, drag: 1}); SFX.crack ? SFX.crack(0.6) : SFX.iceBreak();
+  }
+  function thawTrap(F) {
+    const Z = F.frz; if (!Z || Z.gone) return; Z.gone = 1; F.frz = null; F.thaw = (F.thaw || 0) + 1;
+    for (const [x, y, rx] of trapMouth(F)) fx.burst('ice', x, y, Math.round(4 + rx / 8), 480, {up: 200, size: 0.65, life: 0.85, drag: 0.8});
+    fx.burst('ice', F.x, F.y - F.r * 0.5, 6, 420, {up: 220, size: 0.55, life: 0.8, drag: 0.8}); fx.burst('flake', F.x, F.y - F.r * 0.3, 5, 260, {up: 160, g: 200, drag: 2, life: 0.9, size: 0.6});
+    fx.ring(F.x, F.y, F.r * 1.3, 0xE6F8FF, 0.3); SFX.iceBreak(); cam.shake(4);
+    Z.g.destroy({children: true}); const k = roomSp.indexOf(Z.g); if (k >= 0) roomSp.splice(k, 1);
+    if (Z.plug) { Composite.remove(engine.world, Z.plug); const j = shelves.indexOf(Z.plug); if (j >= 0) shelves.splice(j, 1); }
+    F.sp.tint = 0xFFFFFF; F.kick = 1; F.blinkAt = 0.05; if (F.lv) { F.lv.vy = -700; F.lv.vr = (Math.random() - 0.5) * 12; F.flame.alpha = 1; }   // ¡se le prende la flama de nuevo!
+  }
   function balScale(Q) { return Q.frz ? 1 - 0.3 * Math.min(1, Q.frz.t / Q.frz.pop) ** 0.7 : 1; }
   function dropIcicle(r) {
     const i = r.n++, top = cam.toWorld(0, 0).y, frz = dyn.filter(d => d.frz && !d.dead && d.mat !== 'mouse');
@@ -2231,6 +2301,7 @@ async function main() {
     const fr = r.x0 - 500 + (r.x1 + 300 - (r.x0 - 500)) * Math.min(1, r.t / SWEEP); r.front = fr;
     for (const d of dyn) if (frzOk(d) && d.body.position.x < fr) freeze(d);
     for (const q of ropes) if (q.bal && !q.cut && !q.bal.frz && balPos(q).x < fr) freezeBal(q);
+    for (const F of flowers) if (!F.frz && !F.hold && F.body && F.x < fr) freezeTrap(F);
     if (r.t < SWEEP + 0.4 && !r.said && r.t > 0.5) { const nb = dyn.filter(o => o.mat === 'mouse' && o.frz && !o.dead && !o.zz && !o.ride);
       if (nb.length) { r.said = 1; const o = nb[Math.floor(Math.random() * nb.length)]; say(o, ['¡BRRRRR!', '¡¿QUIÉN DEJÓ\nABIERTO EL\nCONGELADOR?!', '¡SE ME\nCONGELAN\nLOS BIGOTES!', '¡QUÉ FRÍO,\nMAMÁ!'][Math.floor(Math.random() * 4)], 1.6, 0.8); SFX.squeak(); } }
     // nieve: copos que cruzan la pantalla en diagonal con el viento (más densos durante el barrido)
@@ -3633,12 +3704,13 @@ async function main() {
   function addTrap(F, hull) {
     const verts = hull.map(([u, v]) => ({x: u * F.r, y: v * F.r})), c = Matter.Vertices.centre(verts);
     const body = Bodies.fromVertices(F.x + c.x, F.y + c.y, [verts], {isStatic: true, friction: 0.7, restitution: 0.1, label: 'trap'});
-    F.grp = body.collisionFilter.group = -(900 + ++trapGrp % 90); body.trapF = F; F.body = body;
+    F.grp = body.collisionFilter.group = -(900 + ++trapGrp % 90); body.trapF = F; F.body = body; F.hull = hull;
     Composite.add(engine.world, body); shelves.push(body);
   }
   // ¿lo que se acerca a F se lo puede tragar? (mismo criterio que la captura en flowerStep, sin la distancia)
   function trapFilter(F, objs) {
     if (!F.body) return;
+    if (F.frz) { for (const o of objs) if (o.b.collisionFilter.group === F.grp) o.b.collisionFilter.group = 0; return; }
     for (const o of objs) { const b = o.b, p = b.position;
       if (Math.abs(p.x - F.x) > F.r * 3.5 || Math.abs(p.y - F.y) > F.r * 3.5) { if (b.collisionFilter.group === F.grp && !(F.hold && F.hold.b === b)) b.collisionFilter.group = 0; continue; }
       const size = Math.max(b.bounds.max.x - b.bounds.min.x, b.bounds.max.y - b.bounds.min.y);
@@ -3647,6 +3719,7 @@ async function main() {
   }
   // sacudida de una tragona (golpe o explosión): k 0…1, (sx, sy) = de dónde vino; k > 0.65 le vuela la tapa a tetera/caldera
   function trapJolt(F, k, sx, sy, quiet) {
+    if (F.frz && k > 0.4) crackTrap(F, k);
     F.kick = Math.max(F.kick, 0.25 + 0.6 * k); F.blinkAt = Math.min(F.blinkAt, 0.1);
     if (F.lv) { F.lv.vy = Math.min(F.lv.vy, -220 - 520 * k); F.lv.vr += (Math.random() - 0.5) * 10 * k;
       if (k > 0.65 && F.lv.y > -F.r * 0.3) { const sd = Math.sign(sx - F.x) || 1; F.lv.vy = -1150 - 350 * k; F.lv.vx = -sd * (220 + 160 * k); F.lv.vr = -sd * (14 + 8 * k); F.lv.big = 1; F.pop = (F.pop || 0) + 1; }
@@ -3677,7 +3750,7 @@ async function main() {
         if (flying.trapHit === 1 && time - (sayT.trap || -9) > 3) { sayT.trap = time; const vis = d => { const q = d.body.position, sx = app.screen.width / 2 + (q.x - cam.x) * cam.zoom, sy = app.screen.height / 2 + (q.y - cam.y) * cam.zoom; return sx > 140 && sx < app.screen.width - 140 && sy > 120; };
           const all = dyn.filter(d => d.mat === 'mouse' && !d.dead && !d.ride && !d.zz), ms = all.some(vis) ? all.filter(vis) : all;
           if (ms.length) { const dd = d => Math.hypot(d.body.position.x - F.x, d.body.position.y - F.y), m = ms.reduce((a, c) => dd(c) < dd(a) ? c : a);
-            setTimeout(() => { if (!m.dead && dyn.includes(m)) { m.laugh = 1.4; say(m, (F.kind === 'boiler' ? ['¡JA! ¡YA ESTÁ\nLLENA!', '¡TOC, TOC!\n¡JA JA!'] : F.kind === 'kettle' ? ['¡JA! ¡YA NO\nLE CABE!', '¡CLONC!\n¡JA JA!'] : ['¡JA! ¡YA NO\nTIENE HAMBRE!', '¡REBOTÓ!\n¡JA JA!'])[Math.floor(Math.random() * 2)], 1.5, 0.8); SFX.giggle(); } }, 350); } } } }
+            setTimeout(() => { if (!m.dead && dyn.includes(m)) { m.laugh = 1.4; say(m, (F.frz ? ['¡JA! ¡SE\nCONGELÓ!', '¡BOCA DE\nHIELO! ¡JA!'] : F.kind === 'boiler' ? ['¡JA! ¡YA ESTÁ\nLLENA!', '¡TOC, TOC!\n¡JA JA!'] : F.kind === 'kettle' ? ['¡JA! ¡YA NO\nLE CABE!', '¡CLONC!\n¡JA JA!'] : ['¡JA! ¡YA NO\nTIENE HAMBRE!', '¡REBOTÓ!\n¡JA JA!'])[Math.floor(Math.random() * 2)], 1.5, 0.8); SFX.giggle(); } }, 350); } } } }
   });
   function makeFlowers(list) {
     list.forEach((F, i) => { makeFlower1(F, i); addTongue(flowers[flowers.length - 1]); });
@@ -3730,6 +3803,7 @@ async function main() {
       const tg = flying?.body.position || onSling?.sprite?.position; if (tg) { let dx = tg.x - F.x, dy = tg.y - F.y; const c = Math.cos(F.sp.rotation), s2 = Math.sin(F.sp.rotation);
         const lx = (dx * c + dy * s2) * F.sp.scale.x, ly = (-dx * s2 + dy * c) * F.sp.scale.y, l = Math.hypot(lx, ly) || 1, k = F.r * 0.05; F.pup.position.x += (lx / l * k - F.pup.position.x) * 0.2; F.pup.position.y += (ly / l * k - F.pup.position.y) * 0.2; }
       if (F.kind === 'kettle' || F.kind === 'boiler') animKettle(F, dt);
+      if (F.frz) { frzTrapStep(F, dt); const sh = F.frz ? (F.frz.t < 1.6 ? 0.03 : 0.01) : 0; F.bell.rotation = Math.sin(time * 55 + F.i) * sh; F.bell.scale.set(1 + w * 0.2, 1 - w * 0.12); F.cheeks.scale.set(0); F.pup.position.x += Math.sin(time * 61) * 0.6; }
       F.blinkAt -= dt; if (F.blinkAt < 0) F.blinkAt = 2.5 + Math.random() * 3; F.lids.visible = !!F.hold || (F.blinkAt < 0.12 && !(F.want > 0.3)); }   // con hambre no parpadea (ojos clavados en el gato)
   }
   // tetera: la tapa brinca/castañetea (resorte con gravedad), hierve (rubor rojo, flama, vapor por la tapa) mientras sostiene algo,
@@ -3753,12 +3827,12 @@ async function main() {
     if (F.kind === 'boiler') {   // aguja del manómetro (se va al rojo y tiembla), válvula que gira, humo negro por la chimenea
       const tgt = F.hold ? Math.PI * 0.85 + (0.25 + boil * 0.95) * Math.PI * 1.4 + Math.sin(time * 50) * 0.08 : Math.PI * 0.85 + 0.35 + Math.sin(time * 1.7 + F.i) * 0.06;
       F.ndl.rotation += (tgt - F.ndl.rotation) * Math.min(1, dt * (F.hold ? 12 : 3)); F.wv = (F.wv || 0) + ((F.hold ? 16 : 0) - (F.wv || 0)) * Math.min(1, dt * (F.hold ? 6 : 1.5)); F.wheel.rotation += F.wv * dt;
-      F.soot = (F.soot || 0) + dt * (F.hold ? 16 : 2.2);
+      F.soot = (F.soot || 0) + dt * (F.hold ? 16 : F.frz ? 0 : 2.2);
       while (F.soot > 1) { F.soot--; fx.burst('smoke', F.cx + (Math.random() - 0.5) * 10, F.cy, 1, F.hold ? 200 : 50, {dir: -Math.PI / 2 - 0.25, spread: 0.6, up: 60, g: -110, drag: 2, life: F.hold ? 0.9 : 1.6, size: F.r / (F.hold ? 110 : 160), grow: 2, tint: 0x3A3430}); } }
     F.hot.alpha += ((F.hold ? 0.15 + boil * 0.4 : 0) - F.hot.alpha) * Math.min(1, dt * 8);
-    F.flame.alpha += ((F.hold ? 1 : 0.35 + Math.sin(time * 9 + F.i) * 0.08) - F.flame.alpha) * Math.min(1, dt * 10); F.flame.scale.y = 1 + (F.hold ? 0.5 : 0) + Math.sin(time * 23) * 0.12;
+    F.flame.alpha += ((F.hold ? 1 : F.frz ? 0 : 0.35 + Math.sin(time * 9 + F.i) * 0.08) - F.flame.alpha) * Math.min(1, dt * 10); F.flame.scale.y = 1 + (F.hold ? 0.5 : 0) + Math.sin(time * 23) * 0.12;
     // vapor: hilito por el pico en reposo; a borbotones por la tapa y el pico mientras hierve
-    F.steam += dt * (F.hold ? 13 : F.kind === 'boiler' ? 0.6 : 3);
+    F.steam += dt * (F.hold ? 13 : F.frz ? 0 : F.kind === 'boiler' ? 0.6 : 3);
     while (F.steam > 1) { F.steam--; const lx = F.x, ly = F.y - F.r * 0.8 + lv.y;
       if (F.hold && Math.random() < 0.5) fx.burst('smoke', lx + (Math.random() - 0.5) * F.r * 0.6, ly - F.r * 0.1, 1, 220, {dir: -Math.PI / 2, spread: 1.0, up: 80, g: -120, drag: 2.5, life: 0.55, size: F.r / 170, grow: 1.4});
       else fx.burst('smoke', F.mx, F.my, 1, F.hold ? 260 : 60, {dir: F.a, spread: 0.5, up: 30, g: -90, drag: 2.5, life: F.hold ? 0.6 : 1.1, size: F.r / (F.hold ? 120 : 200), grow: 1.8}); }
@@ -3783,7 +3857,7 @@ async function main() {
       const all = [], tied = new Set(ropes.filter(r => !r.cut).map(r => r.d));
       if (flying && !flying.exploded && !flying.fade) all.push({b: flying.body, f: flying, ok: !flying.loop && !flying.gulp});
       for (const d of dyn) if (!d.dead && !d.body.isStatic) all.push({b: d.body, d, ok: !d.ride && !d.patrol && !tied.has(d) && !d.body.isSleeping});
-      trapFilter(F, all); const objs = all.filter(o => o.ok);
+      trapFilter(F, all); if (F.frz) continue; const objs = all.filter(o => o.ok);
       for (const o of objs) { const b = o.b, p = b.position;
         if ((b.flN || 0) >= 2) continue;   // tope: lo que cae de vuelta a la boca no se traga sin fin
         if (b.flSkip === F) { if (Math.hypot(p.x - F.x, p.y - F.y) > F.r * 1.6) b.flSkip = null; else continue; }
@@ -4087,6 +4161,6 @@ async function main() {
   }
 
   const toScreen = (x, y) => ({x: app.screen.width / 2 + (x - cam.x) * cam.zoom, y: app.screen.height / 2 + (y - cam.y) * cam.zoom});
-  window.GAME = {sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, castIce, get frz() { return {bal: [balFrzN, balFrzLog, ropes.filter(r => r.bal).map(r => r.bal.frz ? +r.bal.frz.t.toFixed(2) : null)], N: spell.run?.N, n: frzN, log: frzLog, on: dyn.filter(d => d.frz).length, all: dyn.length, ice: iceInv, vig: +iceVigA.toFixed(2)}; }, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : ropes.includes(stgOn) ? 'cue' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : isLift(stgOn) ? 'pla' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], rope: [ropeFearN, ropeFearLog], rk: ropes.filter(r => !r.bal).map(r => +(r.aimK || 0).toFixed(2)), pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)]), lift: [liftFearN, liftFearLog], lk: movers.filter(isLift).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
+  window.GAME = {get frzF() { const P = flowers[0]?.frz?.plug; return P ? [P.position.x, P.position.y] : null; }, get flLog() { return flLog; }, get flw() { return flowers.map(F => [Math.round(F.x), Math.round(F.y), F.r, F.kind || 'flor']); }, skipRoom: () => { if (state === 'ready' && roomIdx < rooms().length - 1) { nextRoom(0); return true; } return false; }, crackTrap: (i, k) => { const F = flowers[i]; if (F) trapJolt(F, k, F.x, F.y - F.r); return !!(F && F.frz); }, sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, castIce, get frz() { return {trap: [trapFrzN, trapFrzLog, flowers.map(F => F.frz ? [+F.frz.t.toFixed(2), F.frz.cr] : F.thaw ? 'roto' : null)], bal: [balFrzN, balFrzLog, ropes.filter(r => r.bal).map(r => r.bal.frz ? +r.bal.frz.t.toFixed(2) : null)], N: spell.run?.N, n: frzN, log: frzLog, on: dyn.filter(d => d.frz).length, all: dyn.length, ice: iceInv, vig: +iceVigA.toFixed(2)}; }, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : ropes.includes(stgOn) ? 'cue' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : isLift(stgOn) ? 'pla' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], rope: [ropeFearN, ropeFearLog], rk: ropes.filter(r => !r.bal).map(r => +(r.aimK || 0).toFixed(2)), pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)]), lift: [liftFearN, liftFearLog], lk: movers.filter(isLift).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
 }
 main().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="color:#fff">${e.stack || e}</pre>`); });
