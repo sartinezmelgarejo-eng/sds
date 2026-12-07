@@ -285,6 +285,9 @@ async function main() {
     k.fillStyle = 'rgba(230,246,255,0.92)'; k.fill(); k.lineWidth = 3; k.strokeStyle = '#6A8FB0'; k.stroke(); k.fillStyle = '#FFFFFF'; k.beginPath(); k.ellipse(10, 30, 3, 5, 0.3, 0, 7); k.fill(); });
   const sweatTex = canvasTex(40, 56, k => { k.beginPath(); k.moveTo(20, 3); k.bezierCurveTo(26, 16, 36, 26, 36, 38); k.arc(20, 38, 16, 0, Math.PI); k.bezierCurveTo(4, 26, 14, 16, 20, 3); k.closePath();
     k.fillStyle = '#8FD3FF'; k.fill(); k.lineWidth = 3.5; k.strokeStyle = '#2E6FA8'; k.stroke(); k.fillStyle = 'rgba(255,255,255,0.9)'; k.beginPath(); k.ellipse(14, 36, 4, 7, 0.3, 0, 7); k.fill(); });
+  // rayita de aire (ventilador/molino/hélice que se acelera al apuntarle): punta redonda que se adelgaza hacia atrás
+  const windTex = canvasTex(96, 14, k => { const g = k.createLinearGradient(0, 0, 96, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.75, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,1)');
+    k.fillStyle = g; k.beginPath(); k.moveTo(0, 7); k.quadraticCurveTo(60, 1, 89, 1); k.arc(89, 7, 6, -Math.PI / 2, Math.PI / 2); k.quadraticCurveTo(60, 13, 0, 7); k.fill(); });
   const dizzyTex = canvasTex(64, 64, k => { k.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 12 : 27; k.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } k.closePath();
     k.lineJoin = 'round'; k.lineWidth = 7; k.strokeStyle = '#2A1F3D'; k.stroke(); k.fillStyle = '#FFE14A'; k.fill(); k.fillStyle = 'rgba(255,255,255,0.7)'; k.beginPath(); k.arc(27, 25, 5, 0, 7); k.fill(); }, 2);
   // la más fuerte manda; P.screen = tinte del resplandor de pantalla (Miu azul-blanco, Omi crema), P.sk = cuánto pesa en pantalla
@@ -580,7 +583,7 @@ async function main() {
   // (hongo/gelatina/colchón), éste se agacha como resorte listo, tiembla de ganas y suelta un "bwip". Se calma al dejar de apuntarle.
   let stgT = 0, stgOn = null, stgN = 0, stgMiss = 0; const stgLog = [];
   function stageAimPath() {
-    if (!(state === 'ready' && sling.aiming && onSling && !onSling.hop && sling.power > 0.35) || !(portals.length || bumpers.length || ropes.some(r => r.bal && !r.cut))) return null;
+    if (!(state === 'ready' && sling.aiming && onSling && !onSling.hop && sling.power > 0.35) || !(portals.length || bumpers.length || ropes.some(r => r.bal && !r.cut) || movers.some(m => m.spin && m.R))) return null;
     const k = V_MAX / MAX_PULL, G = GRAVITY * 1e6, h = 1 / 60;
     let x = sling.pouch.x, y = sling.pouch.y, vx = -sling.pull.x * k, vy = -sling.pull.y * k;
     const occ = Composite.allBodies(engine.world).filter(b => !b.isSensor && !b.trapF && b.label !== 'cat' && b.label !== 'ground');
@@ -589,24 +592,27 @@ async function main() {
       for (const P of portals) { const dx = x - P.x, dy = y - P.y, ca = Math.cos(P.a), sa = Math.sin(P.a), u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
         if ((u / (P.rx * 0.8 + CAT_R * 0.3)) ** 2 + (v / (P.r * 0.85)) ** 2 <= 1) return P; }
       for (const r of ropes) if (r.bal && !r.cut && balDist(r, x, y) < BAL_R * 0.9 + CAT_R * 0.5) return r;   // un globo de helio
+      for (const m of movers) if (m.spin && m.R && (x - m.x0) ** 2 + (y - m.y0) ** 2 < (m.R + CAT_R * 0.3) ** 2) return m;   // el disco que barren las aspas
       if (x > SLING.x + 200) { const hit = Query.point(occ, {x, y}); if (hit.length) return hit[0].bumper || null; } }
     return null;
   }
   // en vuelo: el rebotador al que el gato va derechito (recta corta en la dirección de la velocidad) se agacha listo
   function stageFlyTarget() {
-    if (!(bumpers.length || ropes.length) || !flying || flying.exploded || flying.fade || flying.gulp || flying.loop) return null;
+    if (!(bumpers.length || ropes.length || movers.some(m => m.spin && m.R)) || !flying || flying.exploded || flying.fade || flying.gulp || flying.loop) return null;
     const p = flying.body.position, v = flying.body.velocity, sp = Math.hypot(v.x, v.y); if (sp < 1) return null;
     const ux = v.x / sp, uy = v.y / sp, R = CAT_R * 0.6;
     for (let d = 0; d < 700; d += 25) { const x = p.x + ux * d, y = p.y + uy * d;
       for (const b of bumpers) { const B = b.body.bounds; if (time - (b.hitT ?? -9) > 0.6 && x > B.min.x - R && x < B.max.x + R && y > B.min.y - R && y < B.max.y + R) return b; }
-      for (const r of ropes) if (r.bal && !r.cut && balDist(r, x, y) < BAL_R + R) return r; }
+      for (const r of ropes) if (r.bal && !r.cut && balDist(r, x, y) < BAL_R + R) return r;
+      for (const m of movers) if (m.spin && m.R && (x - m.x0) ** 2 + (y - m.y0) ** 2 < (m.R + R) ** 2) return m; }
     return null;
   }
   function stageAim(dt) {
     stgT -= dt; if (stgT <= 0) { stgT = 0.06; const t = state === 'ready' ? stageAimPath() : stageFlyTarget();
       if (!(!t && stgOn && (sling.aiming || flying) && (stgMiss += 0.06) < 0.25)) { stgMiss = 0;
-        if (t !== stgOn) { stgOn = t; if (t) { stgN++; const isP = portals.includes(t); stgLog.push(t.bal ? ['globo', ropes.indexOf(t)] : [isP ? 'aro' : 'rebota', isP ? t.i : bumpers.indexOf(t)]);
+        if (t !== stgOn) { stgOn = t; if (t) { stgN++; const isP = portals.includes(t); stgLog.push(t.bal ? ['globo', ropes.indexOf(t)] : t.spin ? ['aspas', movers.indexOf(t)] : [isP ? 'aro' : 'rebota', isP ? t.i : bumpers.indexOf(t)]);
           if (t.bal) { if ((t.bal.aimK || 0) < 0.2) balFear(t); }
+          else if (t.spin) { if ((t.aimK || 0) < 0.2) { SFX.spinRev(t.kind); t.revT = 0; } }
           else if ((t.aimK || 0) < 0.2) { if (isP) SFX.portLock(); else { SFX.bumpReady(!!t.bed); t.aimHop = 0; } } } } } }
     // GLOBOS DE HELIO que sienten el apuntado: el globo apuntado se encoge de miedo, tiembla, se hace a un lado (lejos de la
     // resortera) y suda; los demás globos del mismo racimo tiemblan tantito. El ratón que cuelga de ellos ruega y suda.
@@ -618,6 +624,7 @@ async function main() {
         const C = balPos(r), sd = Math.random() < 0.5 ? -1 : 1, zf = Math.max(1, 34 / (cam.zoom * CAT_R));
         fx.debris(sweatTex, C.x + sd * BAL_R * 0.7, C.y - BAL_R * 0.35, sd * (60 + Math.random() * 50), -200 - Math.random() * 60, {size: 0.34 * Math.min(zf, 1.8), vr: sd * 2.5, life: 0.6, g: 1200, rot: sd * 0.4}); }
       const o = r.d; if (r === stgOn && o.mat === 'mouse' && !o.dead && !o.zz && Q.aimK > 0.5) { o.hurt = Math.max(o.hurt || 0, 0.25); if (Math.random() < dt * 1.8) aimSweat(o); } }
+    spinAim(dt);
     for (const P of portals) { const on = P === stgOn || portals[P.i ^ 1] === stgOn;   // la pareja del aro apuntado también responde (más leve)
       P.aimK = Math.max(0, Math.min(1, (P.aimK || 0) + (P === stgOn ? dt * 4 : on ? (P.aimK > 0.55 ? -dt * 2 : dt * 3) : -dt * 2.5))); }
     for (const b of bumpers) { b.aimK = Math.max(0, Math.min(1, (b.aimK || 0) + (b === stgOn ? dt * 5 : -dt * 3))); if (b.aimHop != null) b.aimHop += dt;
@@ -633,6 +640,31 @@ async function main() {
       const wx = P.x + lx * ca - ly * sa, wy = P.y + lx * sa + ly * ca;
       if (P === stgOn) fx.burst('star', wx, wy, 1, Math.hypot(lx, ly) * 2.2, {dir: Math.atan2(P.y - wy, P.x - wx), spread: 0.05, up: 0, drag: 0.5, g: 0, life: 0.42, size: 0.45 * zf});
       else fx.burst('star', P.x + ca * P.rx * 0.4, P.y + sa * P.rx * 0.4, 1, 260 * Math.min(zf, 2), {dir: P.a, spread: 0.9, up: 0, drag: 2, g: 0, life: 0.5, size: 0.4 * zf}); }
+  }
+  // ASPAS QUE SIENTEN EL APUNTADO (ventilador de Cocina, molino del Jardín, hélice de La Guarida): al fijarles la mira "suben de
+  // vueltas" — el motor chilla (SFX.spinRev), se encima un desenfoque de giro que corre más rápido que las aspas, la cabeza
+  // traquetea sobre su poste, el foquito parpadea y escupen aire (rayitas) / humo y chispas (hélice). Solo visual: la física no cambia.
+  function spinAim(dt) {
+    const zf = Math.max(1, 34 / (cam.zoom * CAT_R));
+    for (const m of movers) { if (!m.spin || !m.R) continue;
+      const K = m.aimK = Math.max(0, Math.min(1, (m.aimK || 0) + (m === stgOn ? dt * 4 : -dt * 1.6))); if (m.revT != null) m.revT += dt;
+      const dir = Math.sign(m.spin) || 1, kick = m.revT != null && m.revT < 0.35 ? Math.sin(m.revT / 0.35 * Math.PI) : 0;   // arrancón al fijar
+      m.blur.visible = K > 0.01; m.blur.alpha = K * (0.5 + 0.12 * Math.sin(time * 23)); m.blur.rotation += dir * dt * (6 + 10 * K);
+      const jx = Math.sin(time * 63) * (1.6 * K + 4 * kick), jy = Math.cos(time * 51) * (1.2 * K + 3 * kick);
+      m.sp.position.x += jx; m.sp.position.y += jy; if (m.gr) m.gr.position.set(m.x0 + jx * 0.7, m.y0 + jy * 0.7);
+      if (m.lamp) m.lamp.alpha = K > 0.05 ? K * (Math.floor(time * (6 + 6 * K)) % 2 ? 1 : 0.25) : 0;
+      if (K < 0.3 || Math.random() > dt * 14 * K * (fx.k ?? 1)) continue;
+      const q = Math.random() * Math.PI * 2;
+      if (m.kind === 'prop') {   // hélice de fierro: el motor echa humo negro y chispas
+        const mx = m.x0 + 16, my = m.y0 + 48;
+        if (Math.random() < 0.3) fx.burst('smoke', mx + 30, my, 1, 120 * Math.min(zf, 2), {dir: 0.2, spread: 0.6, up: 20, g: -30, drag: 2, life: 0.6, size: 0.22 * zf, grow: 1.4, tint: 0x7A7068});
+        else fx.burst('star', mx, my, 1, 220, {dir: -Math.PI / 2 + (Math.random() - 0.5) * 2, spread: 0.4, up: 60, g: 900, drag: 1, life: 0.45, size: 0.22 * zf, tint: 0xFFB040}); }
+      // rayitas de aire que salen de la orilla del disco hacia afuera (ventilador: hacia todos lados; molino: con el viento)
+      const a = m.kind === 'mill' ? (Math.random() - 0.5) * 1.6 : q, r0 = m.R * (0.75 + Math.random() * 0.3);
+      const x = m.x0 + Math.cos(a) * r0, y = m.y0 + Math.sin(a) * r0, v = (240 + Math.random() * 160) * Math.min(zf, 2);
+      fx.debris(windTex, x, y, Math.cos(a) * v, Math.sin(a) * v, {size: (0.7 + Math.random() * 0.5) * Math.min(zf, 2), vr: 0, rot: a, life: 0.35, g: 0, drag: 1.5});
+      const p = fx.parts[fx.parts.length - 1]; if (p) { p.s.alpha = 0.85; p.s.tint = m.kind === 'prop' ? 0xC8C0B4 : 0xFFFFFF; }
+    }
   }
   // MIRADA QUE SIGUE LA PARÁBOLA (AB2: los cerdos le siguen la jugada al tirador): mientras apuntas, cada ratón despierto
   // cercano al arco clava las pupilas en el punto del arco que le queda más cerca → al mover la mira, los ojos "corren" por la parábola.
@@ -2766,6 +2798,20 @@ async function main() {
     for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; hub.circle(Math.cos(a) * b.h * 0.6, Math.sin(a) * b.h * 0.6, 3).fill(0x1A1410); }
     hub.circle(0, 0, b.h * 0.32).fill(wood ? 0xC0392B : 0x8A8078).stroke({color: 0x0C0A08, width: 3}).circle(-b.h * 0.3, -b.h * 0.35, 4).fill({color: 0xFFFFFF, alpha: 0.35});
     sp.addChild(hub);
+    spinFx(m, b.w / 2, wood ? 'mill' : 'prop', wood ? null : [b.x + 16, cy + 48]);
+  }
+  // desenfoque de giro (se ve cuando las aspas "suben de vueltas" al apuntarles) + foquito que parpadea; ver spinAim
+  function spinFx(m, R, kind, lampAt) {
+    m.R = R; m.kind = kind;
+    const c = kind === 'fan' ? 0x8ED6C6 : kind === 'mill' ? 0xF4E6C8 : 0xA8A098, g = new Graphics();
+    g.circle(0, 0, R * 0.97).fill({color: c, alpha: 0.16});
+    for (let j = 0; j < 3; j++) { const r = R * (0.45 + 0.17 * j);
+      for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 + j * 0.7; g.moveTo(Math.cos(a) * r, Math.sin(a) * r).arc(0, 0, r, a, a + 1.25).stroke({color: k ? c : 0xFFFFFF, width: 7 - j, alpha: 0.75, cap: 'round'}); } }
+    g.visible = false; m.sp.addChildAt(g, m.sp.children.length - 1); m.blur = g;
+    if (!lampAt) return;
+    const L = new Graphics(), col = kind === 'fan' ? 0xFFD54A : 0xFF4A2A;
+    L.circle(0, 0, 22).fill({color: col, alpha: 0.25}).circle(0, 0, 13).fill({color: col, alpha: 0.4}).circle(0, 0, 7).fill(col).circle(-2, -2, 2.5).fill({color: 0xFFFFFF, alpha: 0.9});
+    L.position.set(lampAt[0], lampAt[1]); L.alpha = 0; actors.addChild(L); roomSp.push(L); m.lamp = L;
   }
   // VENTILADOR DE PEDESTAL (Cocina): mismas aspas que giran, pero con skin de ventilador retro visto de frente: "blades" aspas
   // de plástico (default 3, b.w = diámetro, b.h = grueso físico), rejilla trasera de alambre, poste cromado y base con botones.
@@ -2815,6 +2861,7 @@ async function main() {
     hub.circle(0, 0, b.h * 0.34).fill(0xC9D2D8).stroke({color: INK, width: 3}).circle(-b.h * 0.12, -b.h * 0.12, b.h * 0.1).fill({color: 0xFFFFFF, alpha: 0.9})
       .circle(-b.h * 0.45, -b.h * 0.5, b.h * 0.16).fill({color: 0xFFFFFF, alpha: 0.55});
     sp.addChild(hub);
+    m.gr = gr; spinFx(m, R, 'fan', [b.x + 62, yb - 10]);
   }
   // NORIA (AB2: ruedas de feria): "move": {"wheel": grados/s, "cars": n, "r": radio, "drop": cuelgue} con b.y = altura del EJE.
   // n canastillas de b.w × b.h cuelgan del aro y NO giran (siempre planas): cada una es una repisa que viaja en círculo y acarrea
@@ -3020,7 +3067,7 @@ async function main() {
       if (m.spin) { m.t += h; const b = m.body, a = m.a0 + m.spin * m.t;
         // velocidad angular de verdad: lo que toca un aspa sale barrido en vez de quedar atravesado
         Body.setAngle(b, a, true);
-        const turn = Math.floor(Math.abs(m.spin) * m.t / (Math.PI * 2 / m.arms)); if (m.half != null && turn !== m.half) { if (m.fan) SFX.fan(0.5); else SFX.creak(bgTheme === 'lair' ? 'can' : 'wood', 0.12); } m.half = turn;
+        const turn = Math.floor(Math.abs(m.spin) * m.t / (Math.PI * 2 / m.arms)); if (m.half != null && turn !== m.half) { if (m.fan) SFX.fan(0.5 + 0.5 * (m.aimK || 0)); else SFX.creak(bgTheme === 'lair' ? 'can' : 'wood', 0.12); } m.half = turn;
         for (const d of dyn) { const q = d.body; if (q.isSleeping && q.bounds.max.x > b.bounds.min.x - 4 && q.bounds.min.x < b.bounds.max.x + 4 && q.bounds.max.y > b.bounds.min.y - 4 && q.bounds.min.y < b.bounds.max.y + 4) Sleeping.set(q, false); }
         continue; }
       if (m.rot) { m.t += h; const b = m.body, P = b.position, A = b.angle, a = m.rot * Math.sin(m.t / m.T * Math.PI * 2), da = a - A, c = Math.cos(-A), sn = Math.sin(-A);
@@ -3716,6 +3763,6 @@ async function main() {
   }
 
   const toScreen = (x, y) => ({x: app.screen.width / 2 + (x - cam.x) * cam.zoom, y: app.screen.height / 2 + (y - cam.y) * cam.zoom});
-  window.GAME = {sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2))}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
+  window.GAME = {sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
 }
 main().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="color:#fff">${e.stack || e}</pre>`); });

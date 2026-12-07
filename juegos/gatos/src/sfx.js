@@ -388,3 +388,9 @@ export function aww(pitch = 1) { if (!ok('aww', 0.8)) return; const t = ctx.curr
 export function rubberEek() { if (!ok('reek', 0.4)) return; const t = ctx.currentTime;
   for (let i = 0; i < 3; i++) { const t0 = t + i * 0.085, f = rnd(820, 1000) + i * 140; tone(t0, f, 'square', 0.022, 0.07, f * 1.35); noise(t0, 0.06, 'bandpass', f * 2.2, 9, 0.05, 0.05); }
   tone(t + 0.27, 1500, 'triangle', 0.025, 0.14, 1900); }
+// aspas que "suben de vueltas" al apuntarles: motor que arranca y chilla hacia arriba (ventilador: zumbido eléctrico + soplido;
+// molino: crujido de madera + ráfaga; hélice de fierro: motor de gasolina que tose y acelera)
+export function spinRev(kind = 'fan') { if (!ok('srev', 0.4)) return; const t = ctx.currentTime;
+  if (kind === 'prop') { for (let i = 0; i < 4; i++) noise(t + i * 0.06, 0.05, 'lowpass', 300 + i * 120, 2, 0.16, 0.05); tone(t + 0.2, 55, 'sawtooth', 0.06, 0.5, 140); tone(t + 0.2, 110, 'square', 0.018, 0.45, 280); return; }
+  if (kind === 'mill') { noise(t, 0.5, 'bandpass', 500, 0.8, 0.09, 0.45, 1400); tone(t, 180, 'sawtooth', 0.02, 0.3, 140); return; }
+  tone(t, 120, 'triangle', 0.05, 0.55, 360); tone(t, 240, 'sine', 0.025, 0.5, 720); noise(t + 0.05, 0.45, 'bandpass', 700, 1.2, 0.08, 0.4, 1800); }
