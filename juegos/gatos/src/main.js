@@ -950,6 +950,7 @@ async function main() {
       d.stun = 0.8; const r = dyn.find(o => o.ride); if (r && !r.dead) { r.hurt = 0.5; r.laugh = 0; SFX.squeak(); }
     }
     if (d.dead || d.infl || d.lit || time < (d.grace || 0)) return;   // inflado / recién desinflado / cohete encendido: inmune
+    if (d.frz) amount *= FRZ_K[d.mat] ?? 1;   // ¡VENTISCA!: congelado = frágil
     d.life -= amount;
     if (d.mat !== 'mouse' && d.life > 0) {
       const st = Math.min(3, Math.floor((1 - d.life / d.max) * 4)); // 4 estados de grieta
@@ -960,7 +961,7 @@ async function main() {
     if (d.life <= 0) { if (d.mat === 'rocket') igniteRocket(d); else destroyDyn(d); }
   }
   function destroyDyn(d) {
-    d.dead = true; const p = d.body.position; if (d.dz) { d.dz.forEach(st => st.destroy()); d.dz = null; } if (d.zs) { d.zs.forEach(z => z.s.destroy()); d.zs = null; }
+    d.dead = true; const p = d.body.position; if (d.frz && !d.frz.g.destroyed) { d.frz.g.destroy(); fx.burst('ice', p.x, p.y, 5, 380, {up: 200, size: 0.6, life: 0.8}); } if (d.dz) { d.dz.forEach(st => st.destroy()); d.dz = null; } if (d.zs) { d.zs.forEach(z => z.s.destroy()); d.zs = null; }
     Composite.remove(engine.world, d.body); d.sprite.destroy(); d.shadow.destroy();
     dyn.splice(dyn.indexOf(d), 1);
     dyn.forEach(o => Sleeping.set(o.body, false)); // lo que estaba encima debe caer
@@ -1852,6 +1853,7 @@ async function main() {
     const r = spell.run; if (!r || dt <= 0) return; r.t += dt;
     if (r.type === 'balloon') return updateBalloon(r, dt);
     if (r.type === 'chili') return updateChili(r, dt);
+    if (r.type === 'ice') return updateIce(r, dt);
     if (r.t > 1.5 && !r.banOff) { r.banOff = true; ui.hideBanner(); }
     if (r.n < YARN_N && r.t >= r.next) { dropYarn(r); r.next = r.t + 0.07 + Math.random() * 0.08; }
     for (let i = r.balls.length - 1; i >= 0; i--) { const o = r.balls[i], b = o.body; o.age += dt;
@@ -2069,6 +2071,167 @@ async function main() {
       if (Math.random() < dt * 5 * u * (1 - dd / R + 0.3)) cutRope(r, 'pop');
     }
   }
+  // ---------- HECHIZO 4 (AB2: Blizzard) — ¡VENTISCA! ----------
+  // Una ventisca barre la fortaleza de izquierda a derecha: todo lo que toca el frente de viento se CONGELA (azul hielo, capita
+  // de nieve, carambanitos, escarcha que brilla; los ratones tiritan con vaho y castañean). Lo congelado queda FRÁGIL toda la
+  // sala (como el hielo de AB2: cartón ×1.8, frascos ×1.5, latas ×3, ratones ×1.5). Luego caen 6 carámbanos que truenan como vidrio.
+  // Mismas reglas que los otros (1 hechizo por nivel, no en el jefe, no gasta gato). Inventario localStorage['gatos.ice'] (empieza con 2), ?ice=n.
+  const ICE_ID = SPELL_ID + 3, ICE_N = 6, FRZ_K = {box: 1.8, jar: 1.5, can: 3, mouse: 1.5, tnt: 1, rocket: 1}, SWEEP = 1.1;
+  CARD_COL.ice = ['#E6FAFF', '#2F8FD0'];
+  function drawIcicle(k, x, y, w, h) { // carámbano: cono con brillo, punta hacia abajo
+    k.save(); k.translate(x, y); k.lineJoin = 'round';
+    const sh = () => { k.beginPath(); k.moveTo(-w / 2, 0); k.quadraticCurveTo(-w * 0.3, -h * 0.06, 0, -h * 0.04); k.quadraticCurveTo(w * 0.3, -h * 0.06, w / 2, 0);
+      k.quadraticCurveTo(w * 0.28, h * 0.45, w * 0.05, h * 0.92); k.lineTo(0, h); k.lineTo(-w * 0.05, h * 0.92); k.quadraticCurveTo(-w * 0.32, h * 0.4, -w / 2, 0); k.closePath(); };
+    sh(); k.fillStyle = ART.lin(k, -w / 2, 0, w / 2, h * 0.3, [[0, '#FFFFFF'], [0.45, '#BFEFFF'], [1, '#5FB8E8']]); k.fill();
+    k.save(); k.clip(); k.fillStyle = 'rgba(255,255,255,0.8)'; k.beginPath(); k.moveTo(-w * 0.28, h * 0.02); k.quadraticCurveTo(-w * 0.18, h * 0.4, -w * 0.02, h * 0.85); k.lineTo(-w * 0.08, h * 0.2); k.closePath(); k.fill();
+    k.strokeStyle = 'rgba(40,120,180,0.35)'; k.lineWidth = Math.max(2, w * 0.06); k.beginPath(); k.moveTo(w * 0.12, h * 0.15); k.lineTo(w * 0.08, h * 0.5); k.stroke(); k.restore();
+    sh(); k.lineWidth = Math.max(3, w * 0.1); k.strokeStyle = '#1F2240'; k.stroke(); k.restore();
+  }
+  function drawFlake(k, x, y, r, lw = 6) { // copo de 6 brazos con ramitas
+    k.save(); k.translate(x, y); k.lineCap = 'round';
+    for (const [c, l] of [['#1F2240', lw + 5], ['#FFFFFF', lw]]) { k.strokeStyle = c; k.lineWidth = l;
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a); k.beginPath(); k.moveTo(0, 0); k.lineTo(ca * r, sa * r);
+        for (const f of [0.5, 0.78]) { const bx = ca * r * f, by = sa * r * f, bl = r * (f < 0.6 ? 0.3 : 0.2);
+          for (const s of [-1, 1]) { const b = a + s * 0.75; k.moveTo(bx, by); k.lineTo(bx + Math.cos(b) * bl, by + Math.sin(b) * bl); } } k.stroke(); } }
+    k.restore();
+  }
+  // carta: nube de ventisca enojada que sopla, con copos (el resto del hechizo usa carámbanos)
+  const blizTex = canvasTex(170, 160, k => {
+    k.lineJoin = 'round'; k.lineCap = 'round';
+    for (const [cx, cy, r] of [[118, 112, 16], [140, 132, 11]]) drawFlake(k, cx, cy, r, 3.5);
+    k.strokeStyle = '#FFFFFF'; k.lineWidth = 6; for (const [y0, l] of [[96, 46], [114, 30]]) { k.beginPath(); k.moveTo(128, y0); k.quadraticCurveTo(128 + l * 0.6, y0 - 8, 128 + l, y0 + 2); k.stroke(); }
+    const cloud = () => { k.beginPath(); k.arc(48, 78, 30, Math.PI * 0.55, Math.PI * 1.45); k.arc(80, 52, 36, Math.PI * 1.1, Math.PI * 1.9); k.arc(118, 70, 28, Math.PI * 1.4, Math.PI * 0.35); k.quadraticCurveTo(84, 118, 46, 106); k.closePath(); };
+    cloud(); k.fillStyle = ART.rad(k, 70, 50, 8, 90, [[0, '#FFFFFF'], [0.6, '#D8F2FF'], [1, '#8CCBF0']]); k.fill(); k.lineWidth = 7; k.strokeStyle = '#1F2240'; k.stroke();
+    for (const [ex, ey] of [[64, 74], [92, 72]]) { k.beginPath(); k.ellipse(ex, ey, 8, 10, 0, 0, 7); k.fillStyle = '#FFFFFF'; k.fill(); k.lineWidth = 3; k.stroke(); k.beginPath(); k.arc(ex + 2.5, ey + 2, 4, 0, 7); k.fillStyle = '#1F2240'; k.fill(); }
+    k.lineWidth = 5; k.beginPath(); k.moveTo(52, 58); k.lineTo(72, 66); k.moveTo(104, 58); k.lineTo(85, 65); k.stroke();                    // cejas de enojo
+    k.beginPath(); k.ellipse(108, 92, 8, 6, 0.3, 0, 7); k.fillStyle = '#2A4A7A'; k.fill(); k.lineWidth = 3.5; k.stroke();                     // boca soplando
+    for (const [x, y] of [[30, 128], [62, 136], [92, 142]]) { const s = 32; k.save(); k.translate(x, y - s * 0.3); k.rotate(0.15); drawIcicle(k, 0, 0, s * 0.42, s); k.restore(); }
+  }, 2);
+  const icicleTex = canvasTex(70, 190, k => drawIcicle(k, 35, 8, 50, 176), 1);
+  fx.T.flake = [canvasTex(40, 40, k => drawFlake(k, 20, 20, 14, 2.6))]; fx.T.snow = [canvasTex(28, 28, k => { const g = k.createRadialGradient(14, 14, 1, 14, 14, 13); g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.5, 'rgba(235,248,255,0.9)'); g.addColorStop(1, 'rgba(220,240,255,0)'); k.fillStyle = g; k.beginPath(); k.arc(14, 14, 13, 0, 7); k.fill(); })];
+  fx.T.ice = [['rgba(230,250,255,0.95)', 'rgba(60,140,200,0.95)'], ['rgba(190,235,255,0.92)', 'rgba(50,120,190,0.95)'], ['#FFFFFF', 'rgba(80,160,210,0.95)']].map(([f, s]) => canvasTex(48, 48, k => { k.beginPath(); [[22, 2], [40, 18], [30, 46], [8, 36]].forEach(([x, y], i) => i ? k.lineTo(x, y) : k.moveTo(x, y)); k.closePath(); k.fillStyle = f; k.fill(); k.lineWidth = 3; k.strokeStyle = s; k.stroke(); }));
+  const iceVig = new Sprite(canvasTex(512, 512, k => { k.fillStyle = ART.rad(k, 256, 256, 140, 380, [[0, 'rgba(200,235,255,0)'], [0.6, 'rgba(190,230,255,0.22)'], [1, 'rgba(215,242,255,0.8)']]); k.fillRect(0, 0, 512, 512); }));
+  iceVig.alpha = 0; iceVig.visible = false; app.stage.addChildAt(iceVig, app.stage.getChildIndex(flashSp)); let iceVigA = 0;
+  let iceInv = 2; try { const v = localStorage.getItem('gatos.ice'); if (v != null) iceInv = +v; } catch (e) {}
+  { const q = new URLSearchParams(location.search); if (q.has('ice')) iceInv = +q.get('ice'); }
+  const saveIce = () => { try { localStorage.setItem('gatos.ice', String(iceInv)); } catch (e) {} };
+  const iceAvail = () => spellOk() && iceInv > 0;
+  const makeIceCard = () => Object.assign(spellCard('ice', blizTex, 0.5, [[icicleTex, 0.3], [icicleTex, 0.3]], 'VENTISCA', iceInv, castIce), {qid: ICE_ID, kind: 'ice'});
+  SPELLS.push({id: ICE_ID, avail: iceAvail, make: makeIceCard});
+  const frzOk = d => !d.dead && !d.enter && !d.frz && !d.patrol && d.mat !== 'robot';
+  let frzN = 0; const frzLog = [];
+  function castIce() {
+    if (state !== 'ready' || !iceAvail() || !onSling || onSling.hop || sling.aiming || ui.cardOpen || cam.mode === 'flyover') return false;
+    const live = dyn.filter(frzOk); if (!live.length) return false;
+    if (sling.held) { sling.held = false; sling.pull = {x: 0, y: 0}; sling.pv = {x: 0, y: 0}; }
+    spell.used = true; spell.kind = 'ice'; iceInv--; saveIce(); tutDone = true; state = 'spell'; roomShots += 3;
+    const xs = live.map(d => d.body.position.x), x0 = Math.min(...xs) - 90, x1 = Math.max(...xs) + 90;
+    spell.run = {type: 'ice', t: 0, balls: [], x0, x1, n: 0, next: SWEEP * 0.7, still: 0, said: 0, flk: 0, gust: 0};
+    ui.banner('¡VENTISCA!', 'HECHIZO'); SFX.whoosh(); SFX.blizzard(); setTimeout(() => SFX.fanfare(), 120);
+    const zk = Math.max(1, Math.min(1.7, (LEVEL_W + 200) / (x1 - x0 + 700))), z = cam.fitZoom * zk;
+    cam.follow({position: {x: (x0 + x1) / 2, y: GROUND - cam.sh / z * 0.36}}, zk);
+    queue.forEach(q => { q.alert = 1.2; q.shiver = 1.4; });                  // los gatos de la fila también sienten el frío
+    return true;
+  }
+  // congela una pieza: tinte hielo + capa de escarcha (nieve arriba, carambanitos abajo, borde brillante) que sigue al cuerpo
+  function freeze(d) {
+    const p = d.body.position, g = new Graphics(), cr = d.body.circleRadius, ms = d.mat === 'mouse';
+    if (ms) { /* ratón: solo tinte + tiritar + vaho */ }
+    else if (cr) { const R = cr + 2; g.circle(0, 0, R).stroke({color: 0xF2FCFF, width: 5, alpha: 0.85});
+      if (!ms) g.ellipse(0, -R * 0.78, R * 0.62, R * 0.24).fill({color: 0xFFFFFF, alpha: 0.95}).stroke({color: 0x9FD4F0, width: 2.5}); }
+    else { const w = d.w, h = d.h, cap = Math.min(16, h * 0.28);
+      g.roundRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4, 8).stroke({color: 0xF2FCFF, width: 5, alpha: 0.8});
+      // capita de nieve con bordes redondos (borde de arriba)
+      g.roundRect(-w / 2 - 3, -h / 2 - cap * 0.55, w + 6, cap, cap / 2).fill({color: 0xFFFFFF}).stroke({color: 0x9FD4F0, width: 2.5});
+      for (let x = -w / 2 + 10; x < w / 2 - 6; x += 22 + (Math.abs(Math.sin(x * 1.7)) * 14)) g.circle(x, -h / 2 - cap * 0.5, cap * 0.42).fill({color: 0xFFFFFF});
+      // carambanitos colgando del borde de abajo
+      const n = Math.max(1, Math.min(6, Math.round(w / 45)));
+      for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n + Math.sin(i * 3.1 + w) * 6, L = 10 + Math.abs(Math.sin(i * 2.3 + h)) * 16;
+        g.poly([x - 6, h / 2 - 2, x + 6, h / 2 - 2, x, h / 2 - 2 + L]).fill({color: 0xDDF6FF}).stroke({color: 0x5FA8D8, width: 2}); }
+      // escarcha en las esquinas
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = sx * (w / 2 - 10), cy = sy * (h / 2 - 10);
+        for (let j = 0; j < 3; j++) { const a = Math.atan2(-sy, -sx) + (j - 1) * 0.45; g.moveTo(cx, cy).lineTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14); } }
+      g.stroke({color: 0xFFFFFF, width: 2.5, alpha: 0.85}); }
+    g.alpha = 0; actors.addChildAt(g, Math.min(actors.children.length, actors.getChildIndex(d.sprite) + 1));
+    d.frz = {t: 0, g, nx: 0.4 + Math.random() * 0.8, br: 0}; frzN++; frzLog.push(d.mat); if (frzLog.length > 60) frzLog.shift();
+    fx.burst('snow', p.x, p.y - (d.h || d.w) * 0.3, ms ? 3 : 4, 160, {up: 80, g: 120, drag: 2, life: 0.8, size: 0.7});
+    const n0 = fx.parts.length; fx.burst('smoke', p.x, p.y, 2, 60, {up: 30, g: -30, drag: 3, life: 0.6, size: 0.25 + (d.w || 60) / 500, grow: 1.5});
+    for (let i = n0; i < fx.parts.length; i++) { fx.parts[i].s.tint = 0xE6F6FF; fx.parts[i].maxA = 0.6; }
+    SFX.freeze(ms ? 1.3 : d.mat === 'can' ? 0.8 : 1);
+    if (ms && !d.zz) { d.hurt = 0.25; d.frz.br = 1.8; }      // brrr: tiritan fuerte el primer rato
+  }
+  function frzLook(d, dt) {
+    const F = d.frz, p = d.body.position; F.t += dt;
+    if (F.g.destroyed) return;
+    const a = Math.min(1, F.t / 0.25); F.g.alpha = a; F.g.position.set(d.sprite.x, d.sprite.y); F.g.rotation = d.sprite.rotation;
+    // tinte hielo (por encima de mojado/hollín) que destella blanco al congelarse
+    const fl = Math.max(0, 1 - F.t / 0.3), r = Math.round(170 + 85 * fl), gC = Math.round(222 + 33 * fl);
+    if (!d.zapFlash && !d.heat) d.sprite.tint = (r << 16) | (gC << 8) | 255;
+    if (d.mat === 'mouse' && !d.zz) {
+      F.br = Math.max(0, F.br - dt); const k = 0.35 + Math.min(1, F.br);                  // tiritan siempre un poquito; fuerte al principio
+      d.sprite.x += Math.sin(time * 55 + d.w) * 1.6 * k; F.g.position.x = d.sprite.x;
+      if (time > (F.vaho || 0)) { F.vaho = time + 0.9 + Math.random() * 0.9; const sd = d.sprite.scale.x < 0 ? -1 : 1, n0 = fx.parts.length;   // vaho por la nariz
+        fx.burst('smoke', p.x + sd * d.w * 0.32, p.y + d.h * 0.05, 1, 40, {dir: sd > 0 ? 0 : Math.PI, spread: 0.5, up: 25, g: -25, drag: 2.5, life: 0.7, size: 0.18 + d.w / 900, grow: 1.6});
+        for (let i = n0; i < fx.parts.length; i++) { fx.parts[i].s.tint = 0xF4FBFF; fx.parts[i].maxA = 0.5; } if (F.br > 0) SFX.chatter(); }
+    }
+    if (F.t > F.nx) { F.nx = F.t + 0.7 + Math.random() * 1.4;            // destellito de escarcha
+      fx.burst('star', p.x + (Math.random() - 0.5) * (d.w || 40) * 0.8, p.y + (Math.random() - 0.5) * (d.h || 40) * 0.8, 1, 20, {up: 10, g: 0, drag: 3, life: 0.45, size: 0.3, tint: 0xEAF8FF}); }
+  }
+  function dropIcicle(r) {
+    const i = r.n++, top = cam.toWorld(0, 0).y, frz = dyn.filter(d => d.frz && !d.dead && d.mat !== 'mouse');
+    // reparto parejo sobre la fortaleza (franjas) con un poco de azar; la mitad apunta a un bloque congelado de esa franja
+    const u = (i + 0.2 + Math.random() * 0.6) / ICE_N, xs = r.x0 + u * (r.x1 - r.x0);
+    const near = frz.filter(d => Math.abs(d.body.position.x - xs) < (r.x1 - r.x0) / ICE_N);
+    const x = i % 2 && near.length ? near[Math.floor(Math.random() * near.length)].body.position.x + (Math.random() - 0.5) * 30 : xs;
+    const body = Bodies.rectangle(x, top - 140 - Math.random() * 120, 40, 150, {density: 0.006, friction: 0.3, frictionAir: 0, restitution: 0, label: 'icicle', chamfer: {radius: 10}});
+    Body.setVelocity(body, {x: 0.6, y: 22 + Math.random() * 4}); Composite.add(engine.world, body);
+    const sp = new Sprite(icicleTex); sp.anchor.set(0.5, 0.48); sp.scale.set(0.9); actors.addChild(sp);
+    r.balls.push({body, sp, age: 0, fade: 0, hitT: -1, ice: true});
+    SFX.icicleFall();
+  }
+  function shatterIce(o) {
+    const b = o.body, p = b.position; o.fade = 0.001; Composite.remove(engine.world, b);
+    fx.burst('ice', p.x, p.y + 50, 9, 520, {up: 260, size: 0.75, life: 0.9, drag: 0.6}); fx.burst('flake', p.x, p.y + 40, 4, 240, {up: 160, g: 200, drag: 2, life: 0.9, size: 0.6});
+    fx.ring(p.x, p.y + 55, 70, 0xE6F8FF, 0.28); SFX.iceBreak(); cam.shake(5);
+  }
+  function updateIce(r, dt) {
+    if (r.t > 1.5 && !r.banOff) { r.banOff = true; ui.hideBanner(); }
+    // frente de viento: barre de x0-500 a x1+300 en SWEEP s; lo que alcanza se congela
+    const fr = r.x0 - 500 + (r.x1 + 300 - (r.x0 - 500)) * Math.min(1, r.t / SWEEP); r.front = fr;
+    for (const d of dyn) if (frzOk(d) && d.body.position.x < fr) freeze(d);
+    if (r.t < SWEEP + 0.4 && !r.said && r.t > 0.5) { const nb = dyn.filter(o => o.mat === 'mouse' && o.frz && !o.dead && !o.zz && !o.ride);
+      if (nb.length) { r.said = 1; const o = nb[Math.floor(Math.random() * nb.length)]; say(o, ['¡BRRRRR!', '¡¿QUIÉN DEJÓ\nABIERTO EL\nCONGELADOR?!', '¡SE ME\nCONGELAN\nLOS BIGOTES!', '¡QUÉ FRÍO,\nMAMÁ!'][Math.floor(Math.random() * 4)], 1.6, 0.8); SFX.squeak(); } }
+    // nieve: copos que cruzan la pantalla en diagonal con el viento (más densos durante el barrido)
+    const tl = cam.toWorld(0, 0), br = cam.toWorld(app.screen.width, app.screen.height), dens = r.t < SWEEP + 0.6 ? 70 : r.t < 4 ? 22 : 0;
+    r.flk += dt * dens * (fx.k ?? 1);
+    while (r.flk >= 1) { r.flk--; const left = Math.random() < 0.55, x = left ? tl.x - 40 : tl.x + Math.random() * (br.x - tl.x), y = left ? tl.y + Math.random() * (br.y - tl.y) * 0.8 : tl.y - 30, sz = 0.5 + Math.random() * 0.9;
+      fx.burst(Math.random() < 0.3 ? 'flake' : 'snow', x, y, 1, (900 + Math.random() * 500) / Math.max(0.3, cam.zoom) * 0.6, {dir: 0.35 + Math.random() * 0.15, spread: 0.1, up: 0, g: 40, drag: 0, life: 1.8 + Math.random(), size: sz / Math.max(0.35, cam.zoom) * 0.5}); }
+    if (r.t < SWEEP + 0.2 && Math.random() < dt * 9) { const y = tl.y + Math.random() * (br.y - tl.y), n0 = fx.parts.length;   // jirones de viento
+      fx.burst('smoke', Math.max(tl.x, fr - 150), y, 1, 1300 / Math.max(0.3, cam.zoom) * 0.5, {dir: 0.12, spread: 0.08, up: 0, g: 0, drag: 0.6, life: 0.7, size: 1.2 / Math.max(0.35, cam.zoom) * 0.5, grow: 1.2, w: 40, h: 20});
+      for (let i = n0; i < fx.parts.length; i++) { fx.parts[i].s.tint = 0xF2FAFF; fx.parts[i].maxA = 0.45; fx.parts[i].s.scale.y *= 0.35; } }
+    // carámbanos
+    if (r.n < ICE_N && r.t >= r.next) { dropIcicle(r); r.next = r.t + 0.12 + Math.random() * 0.12; }
+    for (let i = r.balls.length - 1; i >= 0; i--) { const o = r.balls[i], b = o.body; o.age += dt;
+      if (!o.fade) { o.sp.position.set(b.position.x, b.position.y); o.sp.rotation = b.angle; if (o.age > 0.05 && Math.random() < dt * 20) fx.burst('snow', b.position.x, b.position.y - 70, 1, 30, {up: -20, g: 0, drag: 2, life: 0.35, size: 0.7}); }
+      if (!o.fade && (o.hitT >= 0 || o.age > 4 || b.position.y > GROUND + 100)) shatterIce(o);
+      if (o.fade) { o.fade += dt; o.sp.alpha = Math.max(0, 1 - o.fade / 0.08); if (o.fade > 0.08) { o.sp.destroy(); r.balls.splice(i, 1); } }
+    }
+    if (r.n >= ICE_N && !r.balls.length) { const busy = restless() || booms.length || rockets.length; r.still = busy ? 0 : r.still + dt; }
+    if ((r.n >= ICE_N && !r.balls.length && r.still > 0.8) || r.t > 11) endSpell();
+  }
+  // el carámbano truena al primer golpe (el daño lo pone el manejador general de colisiones: congelado = frágil)
+  Matter.Events.on(engine, 'collisionStart', ev => {
+    const r = spell.run; if (!r || r.type !== 'ice') return;
+    for (const pr of ev.pairs) { const ib = pr.bodyA.label === 'icicle' ? pr.bodyA : pr.bodyB.label === 'icicle' ? pr.bodyB : null; if (!ib) continue;
+      const other = ib === pr.bodyA ? pr.bodyB : pr.bodyA; if (other.label === 'icicle') continue;
+      const o = r.balls.find(q => q.body === ib); if (o && o.hitT < 0) o.hitT = o.age; }
+  });
+  // velo de frío en pantalla (sube con la ventisca y se va despacio) + limpieza de escarchas de piezas que ya no existen
+  function iceTick(dt) {
+    const tgt = spell.run && spell.run.type === 'ice' ? (spell.run.t < SWEEP + 0.8 ? 1 : 0.35) : 0;
+    iceVigA += (tgt - iceVigA) * Math.min(1, dt * (tgt > iceVigA ? 4 : 1.2));
+    iceVig.visible = iceVigA > 0.01; iceVig.alpha = iceVigA * 0.9; iceVig.width = app.screen.width; iceVig.height = app.screen.height;
+  }
   // el gato de la resortera se baja y regresa al principio de la fila (sin gastarlo)
   function unSling() {
     const cur = onSling; if (!cur) return; onSling = null;
@@ -2126,12 +2289,12 @@ async function main() {
     const stars = win ? 1 + (score >= st[1]) + (score >= st[2]) : 0;
     const record = win && (!prev || score > prev.score);
     // premio: +1 hechizo (el que menos tenga; empate → estambre)
-    const rk = [['yarn', yarnInv], ['balloon', balInv], ['chili', chiInv]].filter(([, n]) => n < YARN_MAX).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
+    const rk = [['yarn', yarnInv], ['balloon', balInv], ['chili', chiInv], ['ice', iceInv]].filter(([, n]) => n < YARN_MAX).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
     const reward = win && stars === 3 && !spell.used && !isBoss() && rk;
-    if (reward === 'yarn') { yarnInv++; saveYarn(); } else if (reward === 'balloon') { balInv++; saveBal(); } else if (reward === 'chili') { chiInv++; saveChi(); }
+    if (reward === 'yarn') { yarnInv++; saveYarn(); } else if (reward === 'balloon') { balInv++; saveBal(); } else if (reward === 'chili') { chiInv++; saveChi(); } else if (reward === 'ice') { iceInv++; saveIce(); }
     if (win) try { localStorage.setItem(key, JSON.stringify({score: Math.max(score, prev?.score || 0), stars: Math.max(stars, prev?.stars || 0)})); } catch (e) {}
     const final = win && levelId === LEVELS[LEVELS.length - 1]; // jefe final vencido: panel especial
-    ui.show({win, stars, score, best: Math.max(win ? score : 0, prev?.score || 0), record, name: final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final, final, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex}[reward] : null, rewardName: {balloon: 'GLOBOS', chili: 'CHILE'}[reward] || 'ESTAMBRE'});
+    ui.show({win, stars, score, best: Math.max(win ? score : 0, prev?.score || 0), record, name: final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final, final, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex}[reward] : null, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA'}[reward] || 'ESTAMBRE'});
   }
   // compat. con la prueba anterior: GAME.launch(vx, vy) dispara el gato que esté en la resortera
   function launch(vx, vy) { ui.closeCard(true); if (state === 'ready') { tutDone = true; sling.held = false; sling.pouch = {...sling.rest}; shoot({x: vx, y: vy}); } }
@@ -2268,7 +2431,7 @@ async function main() {
       break; }
   });
   function updateTurn(dt) {
-    sling.update(dt); updateSpell(dt);
+    sling.update(dt); updateSpell(dt); iceTick(dt);
     if (state === 'loading' && onSling && !onSling.hop) state = 'ready';
     // GATO NUEVO (AB2): la primera vez que cada gato sube a la resortera sale su carta con el poder (el juego se pausa)
     if (state === 'ready' && onSling && !onSling.hop && !ui.cardOpen && CARDS && !metCats.has(onSling.name)) {
@@ -3698,7 +3861,7 @@ async function main() {
   }
   // quita la sala actual (bloques, ratones, repisas, efectos); los gatos en espera se quedan
   function clearRoom() {
-    for (const d of dyn) { d.dead = true; if (d.lit?.fl) d.lit.fl.destroy(); if (d.dz) d.dz.forEach(st => st.destroy()); if (d.lamp) { d.lamp.glow.destroy(); d.lamp.cone.destroy(); d.lamp = null; } Composite.remove(engine.world, d.body); d.sprite.destroy(); d.shadow.destroy(); if (d.bar && !d.bar.destroyed) d.bar.destroy(); }
+    for (const d of dyn) { d.dead = true; if (d.frz && !d.frz.g.destroyed) d.frz.g.destroy(); if (d.lit?.fl) d.lit.fl.destroy(); if (d.dz) d.dz.forEach(st => st.destroy()); if (d.lamp) { d.lamp.glow.destroy(); d.lamp.cone.destroy(); d.lamp = null; } Composite.remove(engine.world, d.body); d.sprite.destroy(); d.shadow.destroy(); if (d.bar && !d.bar.destroyed) d.bar.destroy(); }
     clearRopes(); dyn.length = 0; for (const b of shelves) Composite.remove(engine.world, b); shelves.length = movers.length = bumpers.length = portals.length = flowers.length = 0; roomSp.splice(0).forEach(o => o.destroy());
     for (const b of bubbles) b.c.destroy({children: true}); bubbles.length = 0; booms.length = rockets.length = 0;
     for (const c of [trail, mDizzyC]) c.removeChildren().forEach(o => o.destroy()); fx.clear();
@@ -3749,7 +3912,7 @@ async function main() {
   });
   let hatDirty = false; const QS0 = new URLSearchParams(location.search);
   const menus = new Menus(app, {
-    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv,
+    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv,
     onPlay: id => buildLevel(id, true),
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },
     getHat: n => hats[n] || 'none', onHat: (n, h) => { setHat(n, h); hatDirty = true; }, allHats: QS0.has('allhats'),
@@ -3848,6 +4011,7 @@ async function main() {
         const av = Math.abs(d.body.angularVelocity);
         if (av > 0.004 && av < 0.035 && d.body.speed < 3) { SFX.creak(d.skin, Math.min(1, av / 0.02) * Math.min(1, d.w * d.h / 20000)); d.creakAt = time + 0.8 + Math.random() * 0.8; }
       }
+      if (d.frz) frzLook(d, dt);
       // altura = hueco entre el borde de abajo del cuerpo y la superficie (antes d.w/2: las tablas anchas quedaban "pegadas" al piso)
       const sy = surfaceY(p.x, p.y, d), hgt = Math.max(0, sy - d.body.bounds.max.y); d.shadow.position.set(p.x, sy);
       const par = surfStatic ? shelfShade : lvlBehind; if (d.shadow.parent !== par && !par.destroyed) par.addChild(d.shadow);
@@ -3890,6 +4054,6 @@ async function main() {
   }
 
   const toScreen = (x, y) => ({x: app.screen.width / 2 + (x - cam.x) * cam.zoom, y: app.screen.height / 2 + (y - cam.y) * cam.zoom});
-  window.GAME = {sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : ropes.includes(stgOn) ? 'cue' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : isLift(stgOn) ? 'pla' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], rope: [ropeFearN, ropeFearLog], rk: ropes.filter(r => !r.bal).map(r => +(r.aimK || 0).toFixed(2)), pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)]), lift: [liftFearN, liftFearLog], lk: movers.filter(isLift).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
+  window.GAME = {sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, castIce, get frz() { return {n: frzN, log: frzLog, on: dyn.filter(d => d.frz).length, all: dyn.length, ice: iceInv, vig: +iceVigA.toFixed(2)}; }, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : ropes.includes(stgOn) ? 'cue' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : isLift(stgOn) ? 'pla' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], rope: [ropeFearN, ropeFearLog], rk: ropes.filter(r => !r.bal).map(r => +(r.aimK || 0).toFixed(2)), pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)]), lift: [liftFearN, liftFearLog], lk: movers.filter(isLift).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
 }
 main().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="color:#fff">${e.stack || e}</pre>`); });

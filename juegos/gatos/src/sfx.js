@@ -409,3 +409,15 @@ export function liftSqueal(kind = 'lift', v = 1) { if (!ok('lsq', 0.35)) return;
   if (kind === 'tiltM') { tone(t, 180, 'sawtooth', 0.025 * v, 0.45, 520); tone(t, 90, 'square', 0.02 * v, 0.45, 260); noise(t + 0.05, 0.2, 'bandpass', 3400, 8, 0.04 * v, 0.18); return; }   // motor que se acelera
   if (kind === 'hoist') { for (let i = 0; i < 8; i++) noise(t + i * rnd(0.03, 0.05), 0.03, 'bandpass', rnd(2500, 4200), 7, 0.09 * v, 0.025); tone(t, 90, 'sawtooth', 0.03 * v, 0.4, 70); return; }
   tone(t, 2100, 'sawtooth', 0.01 * v, 0.35, 1700); noise(t, 0.35, 'bandpass', 3000, 10, 0.05 * v, 0.32, 2400); noise(t + 0.02, 0.05, 'lowpass', 400, 1, 0.12 * v, 0.04); }
+// ¡VENTISCA!: aullido de viento que sube y baja, crujido de escarcha al congelar, castañeteo de dientes, silbido del carámbano y su tronido de hielo
+export function blizzard() { if (!ok('bliz', 1)) return; const t = ctx.currentTime;
+  noise(t, 1.8, 'bandpass', 380, 3, 0.35, 1.7, 1400); noise(t + 0.35, 1.5, 'bandpass', 900, 5, 0.22, 1.4, 520);
+  tone(t, 420, 'sine', 0.035, 1.5, 760); tone(t + 0.5, 700, 'sine', 0.03, 1.2, 380); noise(t, 1.6, 'lowpass', 250, 1, 0.2, 1.5, 120); }
+export function freeze(pitch = 1) { if (!ok('frz', 0.07)) return; const t = ctx.currentTime;
+  noise(t, 0.18, 'highpass', 5200 * pitch, 0.8, 0.09, 0.16, 7000); for (let i = 0; i < 4; i++) noise(t + i * 0.03 + Math.random() * 0.02, 0.02, 'bandpass', rnd(2500, 4200) * pitch, 6, 0.08, 0.018);
+  tone(t + 0.02, 2700 * pitch, 'sine', 0.02, 0.2, 3300 * pitch); }
+export function chatter() { if (!ok('chat', 0.5)) return; const t = ctx.currentTime; for (let i = 0; i < 6; i++) noise(t + i * 0.045, 0.02, 'bandpass', rnd(1800, 2300), 8, 0.06, 0.016); }
+export function icicleFall() { if (!ok('icf', 0.1)) return; const t = ctx.currentTime; tone(t, 2400, 'sine', 0.03, 0.35, 1500); noise(t, 0.3, 'highpass', 3500, 0.7, 0.04, 0.28); }
+export function iceBreak() { if (!ok('icb', 0.05)) return; const t = ctx.currentTime;
+  noise(t, 0.05, 'highpass', 2000, 0.8, 0.5, 0.05); noise(t, 0.35, 'highpass', 4200, 0.7, 0.32, 0.3);
+  for (let i = 0; i < 7; i++) tone(t + i * 0.03 + Math.random() * 0.03, rnd(2600, 6000), 'sine', 0.09, rnd(0.08, 0.25)); tone(t, 160, 'sine', 0.2, 0.12, 70); }
