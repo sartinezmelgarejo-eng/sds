@@ -583,12 +583,13 @@ async function main() {
   // (hongo/gelatina/colchón), éste se agacha como resorte listo, tiembla de ganas y suelta un "bwip". Se calma al dejar de apuntarle.
   let stgT = 0, stgOn = null, stgN = 0, stgMiss = 0; const stgLog = [];
   function stageAimPath() {
-    if (!(state === 'ready' && sling.aiming && onSling && !onSling.hop && sling.power > 0.35) || !(portals.length || bumpers.length || ropes.some(r => !r.cut) || movers.some(m => m.spin && m.R))) return null;
+    if (!(state === 'ready' && sling.aiming && onSling && !onSling.hop && sling.power > 0.35) || !(portals.length || bumpers.length || ropes.some(r => !r.cut) || movers.some(m => m.spin && m.R) || movers.some(isLift))) return null;
     const k = V_MAX / MAX_PULL, G = GRAVITY * 1e6, h = 1 / 60;
     let x = sling.pouch.x, y = sling.pouch.y, vx = -sling.pull.x * k, vy = -sling.pull.y * k;
-    const occ = Composite.allBodies(engine.world).filter(b => !b.isSensor && !b.trapF && b.label !== 'cat' && b.label !== 'ground');
+    const occ = Composite.allBodies(engine.world).filter(b => !b.isSensor && !b.trapF && b.label !== 'cat' && b.label !== 'ground'), lz = liftZones(CAT_R * 0.4);
     for (let i = 0; i < 300; i++) { vy += G * h; x += vx * h; y += vy * h;
       if (y > GROUND - CAT_R * 0.6 || x > BOUNDS.x1 || y > BOUNDS.y1) return null;
+      for (const z of lz) if (x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1) return z.m;   // plataforma que se mueve (o su carga)
       for (const P of portals) { const dx = x - P.x, dy = y - P.y, ca = Math.cos(P.a), sa = Math.sin(P.a), u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
         if ((u / (P.rx * 0.8 + CAT_R * 0.3)) ** 2 + (v / (P.r * 0.85)) ** 2 <= 1) return P; }
       for (const r of ropes) if (r.bal && !r.cut && balDist(r, x, y) < BAL_R * 0.9 + CAT_R * 0.5) return r;   // un globo de helio
@@ -599,10 +600,11 @@ async function main() {
   }
   // en vuelo: el rebotador al que el gato va derechito (recta corta en la dirección de la velocidad) se agacha listo
   function stageFlyTarget() {
-    if (!(bumpers.length || ropes.length || movers.some(m => m.spin && m.R)) || !flying || flying.exploded || flying.fade || flying.gulp || flying.loop) return null;
+    if (!(bumpers.length || ropes.length || movers.some(m => m.spin && m.R || isLift(m))) || !flying || flying.exploded || flying.fade || flying.gulp || flying.loop) return null;
     const p = flying.body.position, v = flying.body.velocity, sp = Math.hypot(v.x, v.y); if (sp < 1) return null;
-    const ux = v.x / sp, uy = v.y / sp, R = CAT_R * 0.6;
+    const ux = v.x / sp, uy = v.y / sp, R = CAT_R * 0.6, lz = liftZones(R);
     for (let d = 0; d < 700; d += 25) { const x = p.x + ux * d, y = p.y + uy * d;
+      for (const z of lz) if (x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1) return z.m;
       for (const b of bumpers) { const B = b.body.bounds; if (time - (b.hitT ?? -9) > 0.6 && x > B.min.x - R && x < B.max.x + R && y > B.min.y - R && y < B.max.y + R) return b; }
       for (const r of ropes) if (r.bal && !r.cut && balDist(r, x, y) < BAL_R + R) return r;
       for (const m of movers) if (m.spin && m.R && (x - m.x0) ** 2 + (y - m.y0) ** 2 < (m.R + R) ** 2) return m;
@@ -612,10 +614,11 @@ async function main() {
   function stageAim(dt) {
     stgT -= dt; if (stgT <= 0) { stgT = 0.06; const t = state === 'ready' ? stageAimPath() : stageFlyTarget();
       if (!(!t && stgOn && (sling.aiming || flying) && (stgMiss += 0.06) < 0.25)) { stgMiss = 0;
-        if (t !== stgOn) { stgOn = t; if (t) { stgN++; const isP = portals.includes(t); stgLog.push(t.bal ? ['globo', ropes.indexOf(t)] : ropes.includes(t) ? ['cuerda', ropes.indexOf(t)] : t.spin ? ['aspas', movers.indexOf(t)] : [isP ? 'aro' : 'rebota', isP ? t.i : bumpers.indexOf(t)]);
+        if (t !== stgOn) { stgOn = t; if (t) { stgN++; const isP = portals.includes(t); stgLog.push(t.bal ? ['globo', ropes.indexOf(t)] : ropes.includes(t) ? ['cuerda', ropes.indexOf(t)] : t.spin ? ['aspas', movers.indexOf(t)] : isLift(t) ? ['plataforma', movers.indexOf(t)] : [isP ? 'aro' : 'rebota', isP ? t.i : bumpers.indexOf(t)]);
           if (t.bal) { if ((t.bal.aimK || 0) < 0.2) balFear(t); }
           else if (ropes.includes(t)) { if ((t.aimK || 0) < 0.2) ropeFear(t); }
           else if (t.spin) { if ((t.aimK || 0) < 0.2) { SFX.spinRev(t.kind); t.revT = 0; } }
+          else if (isLift(t)) { if ((t.aimK || 0) < 0.2) liftFear(t); }
           else if ((t.aimK || 0) < 0.2) { if (isP) SFX.portLock(); else { SFX.bumpReady(!!t.bed); t.aimHop = 0; } } } } } }
     // GLOBOS DE HELIO que sienten el apuntado: el globo apuntado se encoge de miedo, tiembla, se hace a un lado (lejos de la
     // resortera) y suda; los demás globos del mismo racimo tiemblan tantito. El ratón que cuelga de ellos ruega y suda.
@@ -627,7 +630,7 @@ async function main() {
         const C = balPos(r), sd = Math.random() < 0.5 ? -1 : 1, zf = Math.max(1, 34 / (cam.zoom * CAT_R));
         fx.debris(sweatTex, C.x + sd * BAL_R * 0.7, C.y - BAL_R * 0.35, sd * (60 + Math.random() * 50), -200 - Math.random() * 60, {size: 0.34 * Math.min(zf, 1.8), vr: sd * 2.5, life: 0.6, g: 1200, rot: sd * 0.4}); }
       const o = r.d; if (r === stgOn && o.mat === 'mouse' && !o.dead && !o.zz && Q.aimK > 0.5) { o.hurt = Math.max(o.hurt || 0, 0.25); if (Math.random() < dt * 1.8) aimSweat(o); } }
-    spinAim(dt); ropeAim(dt);
+    spinAim(dt); ropeAim(dt); liftAim(dt);
     for (const P of portals) { const on = P === stgOn || portals[P.i ^ 1] === stgOn;   // la pareja del aro apuntado también responde (más leve)
       P.aimK = Math.max(0, Math.min(1, (P.aimK || 0) + (P === stgOn ? dt * 4 : on ? (P.aimK > 0.55 ? -dt * 2 : dt * 3) : -dt * 2.5))); }
     for (const b of bumpers) { b.aimK = Math.max(0, Math.min(1, (b.aimK || 0) + (b === stgOn ? dt * 5 : -dt * 3))); if (b.aimHop != null) b.aimHop += dt;
@@ -699,6 +702,61 @@ async function main() {
       if (Math.random() < 0.12) SFX.ropeCreak(false, 0.35);
     }
   }
+  // PLATAFORMAS QUE SE MUEVEN Y SIENTEN EL APUNTADO (AB2: lo que va a recibir el golpe "avisa"): si la parábola (o el gato en vuelo)
+  // va hacia una canastilla de la NORIA, un ELEVADOR, un MONTACARGAS o un carrito de riel (o hacia lo que lleva encima), la
+  // plataforma tiembla, la canastilla se columpia nerviosa desde su perno, el perno/las ruedas/la polea echan chispas y rechinan,
+  // la noria prende sus foquitos en ALARMA (todos parpadean juntos) y los ratones que van arriba se agarran, sudan y ruegan
+  // (¡BÁJENME!); los de abajo voltean hacia arriba. Solo visual: la física y el recorrido NO cambian.
+  const isLift = m => !m.spin && !m.rot && !m.fall && !!(m.whl || m.dx || m.dy);
+  function liftRiders(m) {   // ratones despiertos que van encima de la plataforma (o encima de su carga)
+    const B = m.body.bounds;
+    return dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz && !o.ride && !o.enter && o.body.position.x > B.min.x - 14 && o.body.position.x < B.max.x + 14 && o.body.position.y < B.min.y && B.min.y - o.body.position.y < 330);
+  }
+  function liftZones(pad) {   // caja de cada plataforma + su carga (lo que está apilado encima, hasta 330 u)
+    const out = [];
+    for (const m of movers) { if (!isLift(m)) continue; const B = m.body.bounds; let top = B.min.y;
+      for (const d of dyn) { if (d.dead) continue; const q = d.body; if (q.position.x > B.min.x - 6 && q.position.x < B.max.x + 6 && q.position.y < B.min.y && B.min.y - q.bounds.min.y < 330) top = Math.min(top, q.bounds.min.y); }
+      out.push({m, x0: B.min.x - pad, x1: B.max.x + pad, y0: top - pad, y1: B.max.y + pad}); }
+    return out;
+  }
+  let liftFearN = 0; const liftFearLog = [];
+  const liftKind = m => m.whl ? 'wheel' : m.hoist ? 'hoist' : 'lift';
+  function liftFear(m) {
+    liftFearN++; m.revT = 0; const kind = liftKind(m); SFX.liftSqueal(kind);
+    const on = liftRiders(m), B = m.body.bounds, bp = m.body.position;
+    const nb = m.whl ? [] : dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz && !o.ride && !o.enter && o.body.position.y > B.max.y + 10 && Math.abs(o.body.position.x - bp.x) < Math.max(160, (B.max.x - B.min.x) * 0.7));
+    for (const o of on) { o.hurt = Math.max(o.hurt || 0, 0.4); aimSweat(o); }
+    for (const o of nb) o.shock = {x: bp.x, y: bp.y, t: -0.08 - Math.random() * 0.1, fl: 0, look: 1.1, side: 1};
+    liftFearLog.push([kind, on.length ? 'ruega' : nb.length ? 'aguas' : 'sola']);
+    const who = on[0] || nb[0]; if (who && time - (sayT.lift ?? -9) > 2.2) { sayT.lift = time;
+      say(who, on[0] ? (m.whl ? ['¡BÁJENME\nDE AQUÍ!', '¡PAREN LA\nRUEDA!', '¡ME\nMAREO!', '¡YA NO ME\nVUELVO A SUBIR!'] : ['¡SÁQUENME\nDE AQUÍ!', '¡PISO\nEQUIVOCADO!', '¡BAJA,\nBAJA!', '¡SE\nATORÓ!'])[liftFearN % 4]
+        : ['¡AGUAS\nARRIBA!', '¡NOS VA A\nCAER!', '¡QUÍTENSE!'][liftFearN % 3], 1.1, 0.72); SFX.squeak(); }
+  }
+  function liftAim(dt) {
+    const zf = Math.max(1, 34 / (cam.zoom * CAT_R));
+    for (const m of movers) { if (!isLift(m) && !m.aimK) continue;
+      const K = m.aimK = isLift(m) ? Math.max(0, Math.min(1, (m.aimK || 0) + (m === stgOn ? dt * 4.5 : -dt * 2))) : 0; if (m.revT != null) m.revT += dt;
+      const kick = m.revT != null && m.revT < 0.4 ? Math.sin(m.revT / 0.4 * Math.PI) : 0;
+      if (m.grp && m.wc) {   // foquitos de la noria en ALARMA: si cualquiera de sus canastillas está apuntada, parpadean todos juntos y rápido
+        const W = Math.max(...m.grp.map(c => c.aimK || 0)); if (W > 0.15) { const on = Math.floor(time * 9) % 2; m.lights.forEach((l, j) => l.alpha = on ? 1 : 0.15 + 0.4 * (1 - W)); }
+        m.wc.position.x = m.whl.CX + Math.sin(time * 47) * 1.5 * W; }
+      if (K < 0.01) continue;
+      const P = {x: m.sp.position.x, y: m.sp.position.y};   // noria: aquí está el perno (pivote); los demás: el centro
+      m.sp.position.x += Math.sin(time * 61) * (1.5 * K + 4 * kick); m.sp.position.y += Math.cos(time * 53) * (1 * K + 3 * kick);
+      if (m.whl) m.sp.rotation += (0.07 * K + 0.12 * kick) * Math.sin(time * 8.5 + m.whl.ph);   // se columpia nerviosa
+      for (const w of m.wheels) w.rotation += Math.sin(time * 70) * 0.25 * K;   // las ruedas "patinan" en el riel
+      if (m.hoist) m.hoist.pul.rotation += Math.sin(time * 50) * 0.06 * K;
+      if (K > 0.35) for (const o of liftRiders(m)) { o.hurt = Math.max(o.hurt || 0, 0.18); if (Math.random() < dt * 0.9) aimSweat(o); }
+      if (K < 0.3 || Math.random() > dt * 10 * K * (fx.k ?? 1)) continue;
+      // chispas: del perno (noria), de las ruedas (elevador/carrito) o de la polea (montacargas)
+      let sx = P.x, sy = P.y;
+      if (m.hoist) { sx = m.hoist.ix; sy = m.hoist.PY; }
+      else if (!m.whl && m.wheels.length) { const q = fxWorld(m.wheels[Math.random() * m.wheels.length | 0].toGlobal({x: 0, y: 0})); sx = q.x; sy = q.y; }
+      if (Math.random() < 0.75) fx.burst('star', sx + (Math.random() - 0.5) * 16, sy, 1, 230, {dir: -Math.PI / 2 + (Math.random() - 0.5) * 2.2, spread: 0.4, up: 60, g: 900, drag: 1, life: 0.5, size: 0.3 * zf, tint: 0xFFB040});
+      else fx.burst('smoke', sx, sy - 6, 1, 30, {up: 12, g: 50, drag: 2, life: 0.6, size: 0.15 * zf, grow: 1.4, tint: 0xB8AEA2});   // polvito de óxido
+      if (Math.random() < 0.1) SFX.liftSqueal(liftKind(m), 0.35);
+    }
+  }
   // MIRADA QUE SIGUE LA PARÁBOLA (AB2: los cerdos le siguen la jugada al tirador): mientras apuntas, cada ratón despierto
   // cercano al arco clava las pupilas en el punto del arco que le queda más cerca → al mover la mira, los ojos "corren" por la parábola.
   let gazeT = 0, gazeN = 0;
@@ -719,7 +777,7 @@ async function main() {
       // el arco le pasa justo encima: "¿¡YO!?" — susto sostenido y, si le mantienes la mira ~0.4 s, lo dice (con tope de frecuencia)
       const hit = best < (d.w * 0.5 + CAT_R * 0.7) ** 2 && sling.power > 0.45; d.tgtT = hit ? (d.tgtT || 0) + 0.06 : 0;
       if (hit) d.hurt = Math.max(d.hurt || 0, 0.15);
-      if (d.tgtT > 0.4 && time - (d.meT ?? -9) > 5 && time - (sayT.me ?? -9) > 2.5) { d.meT = sayT.me = time; meN++;
+      if (d.tgtT > 0.4 && time - (d.meT ?? -9) > 5 && time - (sayT.me ?? -9) > 2.5 && Math.max(sayT.lift ?? -9, sayT.rope ?? -9, sayT.bal ?? -9) < time - 3) {   // si ya rogó por su plataforma/cuerda/globo, no se encima un ¿YO? d.meT = sayT.me = time; meN++;
         say(d, ['¡¿YO?!', '¡¿A MÍ?!', '¡¿POR QUÉ\nYO?!'][meN % 3], 0.9, 0.75); SFX.squeak(); aimSweat(d); } }
   }
   let meN = 0;
@@ -2967,7 +3025,7 @@ async function main() {
       for (const [x, y] of [[-14, -12], [12, -16], [18, 8], [-4, 4], [-18, 14], [4, 22], [24, -4]]) hb.ellipse(x, y, 5, 4).fill(0x4A2A14);
       hb.circle(-14, -20, 7).fill({color: 0xFFFFFF, alpha: 0.3}); rg.addChild(hb); }
     else rg.circle(0, 0, 26).fill(WD).stroke({color: INK, width: 5}).circle(0, 0, 10).fill(0xC0392B).stroke({color: INK, width: 3}).circle(-8, -9, 4).fill({color: 0xFFFFFF, alpha: 0.4});
-    actors.addChildAt(wc, 0); actors.addChildAt(g, 0); roomSp.push(g, wc);
+    actors.addChildAt(wc, 0); actors.addChildAt(g, 0); roomSp.push(g, wc); const cars = [];
     for (let k = 0; k < n; k++) {
       const ph = a0 + Math.PI * 2 * k / n, x = CX + Math.cos(ph) * R, y = CY + Math.sin(ph) * R + drop;
       const body = Bodies.rectangle(x, y, b.w, b.h, {isStatic: true, friction: 0.9, label: 'shelf'}); Composite.add(engine.world, body); shelves.push(body);
@@ -2988,7 +3046,7 @@ async function main() {
       sp.addChild(inner, deck);
       const m = {body, sp, x0: x, y0: y, dx: 0, dy: 0, T: 1, t: 0, wheels: [], whl: {CX, CY, R, drop, om, ph}, deck, dtex: !lair && !kit && [b.w, b.h, i + 3 + k], cup: kit};
       if (k === 0) { m.wc = wc; m.lights = lights; m.wa0 = a0; }
-      body.mover = m; movers.push(m);
+      body.mover = m; movers.push(m); cars.push(m); m.grp = cars;
     }
   }
   // ---------- REBOTADORES (AB2: hongos/cosas que rebotan) ----------
@@ -3817,6 +3875,6 @@ async function main() {
   }
 
   const toScreen = (x, y) => ({x: app.screen.width / 2 + (x - cam.x) * cam.zoom, y: app.screen.height / 2 + (y - cam.y) * cam.zoom});
-  window.GAME = {sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : ropes.includes(stgOn) ? 'cue' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], rope: [ropeFearN, ropeFearLog], rk: ropes.filter(r => !r.bal).map(r => +(r.aimK || 0).toFixed(2)), pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
+  window.GAME = {sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : ropes.includes(stgOn) ? 'cue' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : isLift(stgOn) ? 'pla' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], rope: [ropeFearN, ropeFearLog], rk: ropes.filter(r => !r.bal).map(r => +(r.aimK || 0).toFixed(2)), pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)]), lift: [liftFearN, liftFearLog], lk: movers.filter(isLift).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
 }
 main().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="color:#fff">${e.stack || e}</pre>`); });
