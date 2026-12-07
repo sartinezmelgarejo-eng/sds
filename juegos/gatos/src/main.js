@@ -2169,9 +2169,10 @@ async function main() {
     const xs = live.map(d => d.body.position.x), x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60;
     const arm = new Sprite(pawTex); arm.anchor.set(190 / 420, (2400 - 150) / 2400); arm.scale.set(PAW_SC); arm.visible = false;
     const sh = new Sprite(pawShTex); sh.anchor.set(0.5); sh.alpha = 0; lvlBehind.addChild(sh);
-    const tr = new Graphics(); actors.addChild(tr, arm);
-    spell.run = {type: 'paw', t: 0, balls: [], x0, x1, arm, sh, tr, tips: PAW_TIPS.map(() => []), hit: new Set(), nHit: 0, still: 0, said: false, g: null, trA: 1,
-      clean() { for (const o of [arm, sh, tr]) if (!o.destroyed) o.destroy(); }};
+    const tr = new Graphics(), FT = cached('pawFace', () => Object.fromEntries(['angry', 'blink'].map(x => [x, catTex(imgs.omi, CATS.omi.fur, [eyes.omi.eyeL, eyes.omi.eyeR], x, CAT_R * 2.3 * 2 * 3, 'none')])));
+    const face = new Sprite(FT.angry.tex); face.anchor.set(FT.angry.ax, FT.angry.ay); face.visible = false; actors.addChild(face, tr, arm);   // la cara del gato gigante se asoma por arriba (detrás del brazo)
+    spell.run = {type: 'paw', t: 0, balls: [], x0, x1, arm, sh, tr, face, FT, tips: PAW_TIPS.map(() => []), hit: new Set(), nHit: 0, still: 0, said: false, g: null, trA: 1,
+      clean() { for (const o of [arm, sh, tr, face]) if (!o.destroyed) o.destroy(); }};
     pawLog = []; ui.banner('¡ZARPAZO GIGANTE!', 'HECHIZO'); SFX.whoosh(); setTimeout(() => SFX.fanfare(), 120);
     const zk = Math.max(1, Math.min(1.6, (LEVEL_W + 200) / (x1 - x0 + 900))), z = cam.fitZoom * zk;
     cam.follow({position: {x: (x0 + x1) / 2, y: GROUND - cam.sh / z * 0.4}}, zk);
@@ -2187,6 +2188,20 @@ async function main() {
     if (t < T.out) { const u = (t - T.swEnd) / (T.out - T.swEnd); return [G.a1 + 0.07 * Math.sin(u * Math.PI) * (1 - u), G.L]; }       // se pasa tantito y regresa
     const u = Math.min(1, (t - T.out) / (T.gone - T.out)); return [G.a1 + 0.25 * u, G.L - 1900 * u * u];                              // se retira hacia arriba
   }
+  // la cara del gato gigante (Omi real, enojado) baja desde arriba de la pantalla, mira el barrido y al final parpadea satisfecho
+  function pawFace(r) {
+    const T = PAW_T, F = r.face; if (F.destroyed) return;
+    const kIn = r.t < 0.5 ? 0 : Math.min(1, (r.t - 0.5) / 0.6), eb = kIn >= 1 ? 1 : 1 + 2.2 * Math.pow(kIn - 1, 3) + 1.2 * Math.pow(kIn - 1, 2), kOut = r.t < T.out ? 0 : Math.min(1, (r.t - T.out) / 0.5);
+    const k = Math.max(0, eb - kOut * kOut * 1.4); F.visible = k > 0.01;
+    if (!F.visible) return;
+    const S = app.screen.height * 0.46, z = cam.zoom, sw = (r.t - T.swing) / (T.swEnd - T.swing);
+    const sx = app.screen.width * 0.3, sy = -S * 0.6 + k * S * 0.92 + Math.sin(r.t * 3) * S * 0.01, q = cam.toWorld(sx, sy);
+    F.position.set(q.x, q.y); F.scale.set(S / z / F.texture.height * 1.25);
+    // se ladea curioso; en la anticipación se encoge (aprieta), en el barrido sigue la pata con la cabeza
+    F.rotation = 0.2 + (r.t > T.hold && r.t < T.swing ? -0.1 * Math.sin((r.t - T.hold) / (T.swing - T.hold) * Math.PI / 2) : 0) + (sw > 0 && sw < 1.6 ? -0.1 + 0.28 * Math.min(1, sw) : 0);
+    const smug = r.t > T.swEnd + 0.15 && r.t < T.out + 0.1 && Math.floor((r.t - T.swEnd) * 3) % 3 !== 1, ex = smug ? r.FT.blink : r.FT.angry;
+    if (F.texture !== ex.tex) { F.texture = ex.tex; F.anchor.set(ex.ax, ex.ay); }
+  }
   function updatePaw(r, dt) {
     const T = PAW_T, cx = (r.x0 + r.x1) / 2;
     if (r.t > 1.5 && !r.banOff) { r.banOff = true; ui.hideBanner(); }
@@ -2196,6 +2211,7 @@ async function main() {
     if (r.t > 0.45 && !r.said) { r.said = true; const ms = dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz);   // todos miran hacia arriba aterrados
       ms.forEach(o => { o.hurt = 0.45; o.aimK = Math.max(o.aimK || 0, 0.6); }); SFX.squeak();
       const o = ms[Math.floor(Math.random() * ms.length)]; if (o) say(o, ['¡¿UN GATO\nGIGANTE?!', '¡NOS VA A\nBARRER!', '¡MAMÁÁÁ!', '¡¿Y ESA\nSOMBRA?!'][Math.floor(Math.random() * 4)], 1.6, 0.9); }
+    pawFace(r);
     if (r.t >= T.enter && !r.g) { // geometría del péndulo: el hombro arriba de la pantalla, la pata roza el piso en el centro de la fortaleza
       const top = cam.toWorld(0, 0).y, py = Math.min(top - 320, GROUND - 1300), L = GROUND - 120 - py, hw = (r.x1 - r.x0) / 2 + 180;
       const am = Math.asin(Math.min(0.92, hw / L)); r.g = {px: cx, py, L, a0: -am - 0.42, a1: am + 0.5}; r.arm.visible = true; SFX.bigGrowl(); cam.shake(6);
