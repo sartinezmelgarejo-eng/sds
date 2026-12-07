@@ -159,6 +159,7 @@ export class Menus {
     this.item(txt(wd.name, 120, page === 1 ? '#A8F06A' : page === 2 ? '#FF8A7A' : '#FFE27A'), W / 2, 250, 2.36, 'drop');
     this.btn(this.T.back, () => this.showTitle(true), 0.62, 110, 110, 2.3);
     this.btn(this.T.hatBtn, () => { SFX.whoosh(); this.showHats('select'); }, 0.62, 300, 110, 2.35, this.newHats().length > 0);
+    this.dailyBtn(520, 128, 2.38);
     const st = this.item(new Sprite(this.T.starBig), W - 330, 110, 2.4); st.anchor.set(0.5);
     const stt = this.item(txt(`${tStars}/${lv.length * 3}`, 64, '#FFFFFF'), W - 175, 116, 2.45); stt.anchor.set(0.5);
     // inventario de hechizos (AB2 lo muestra en el mapa): pastilla oscura bajo las estrellas, una fila en el orden de las cartas
@@ -227,6 +228,32 @@ export class Menus {
       const a = this.item(sp, 120 + i * 175, H - 90 + [0, -14, 6][i], 3.1 + i * 0.25, 'peek', 230 / c.tex.height, {ph: i * 2.3, tex: c.tex, blink: c.blink, i, poke: 0});
       sp.on('pointerdown', e => { e.stopPropagation(); SFX.unlockAudio(); SFX.meow(i); a.poke = 0.45; });
     });
+  }
+
+  // RETO DEL DÍA (AB2 Daily Challenge): calendario con el número del día y la cara del gato del reto asomándose;
+  // late mientras no lo hayas cumplido hoy, palomita verde cuando ya.
+  dailyBtn(x, y, d) {
+    const D = this.o.getDaily?.(); if (!D) return;
+    this.T.cal = this.T.cal || tex(250, 270, k => {
+      ART.rr(k, 14, 30, 222, 232, 34); k.fillStyle = '#14163A'; k.fill();                       // sombra/base 3D
+      ART.rr(k, 14, 18, 222, 226, 34); k.fillStyle = '#FFFFFF'; k.fill(); k.lineWidth = 9; k.strokeStyle = '#1F2240'; k.stroke();
+      k.save(); ART.rr(k, 14, 18, 222, 226, 34); k.clip();
+      k.fillStyle = ART.lin(k, 0, 18, 0, 92, [[0, '#FF8A6A'], [1, '#E5341E']]); k.fillRect(14, 18, 222, 74);  // franja roja
+      k.fillStyle = ART.lin(k, 0, 92, 0, 244, [[0, '#FFFDF4'], [1, '#F2E6C8']]); k.fillRect(14, 92, 222, 152);
+      k.fillStyle = 'rgba(0,0,0,0.08)'; k.fillRect(14, 92, 222, 8); k.restore();
+      k.beginPath(); k.moveTo(18, 92); k.lineTo(232, 92); k.lineWidth = 6; k.strokeStyle = '#1F2240'; k.stroke();
+      ART.rr(k, 14, 18, 222, 226, 34); k.lineWidth = 9; k.stroke();
+      for (const rx of [70, 180]) { k.lineCap = 'round'; k.beginPath(); k.moveTo(rx, 6); k.lineTo(rx, 40); k.lineWidth = 18; k.strokeStyle = '#1F2240'; k.stroke(); k.lineWidth = 8; k.strokeStyle = '#D9DDE8'; k.stroke(); } // argollas
+    }, 1.5);
+    const c = new Container(), base = new Sprite(this.T.cal); base.anchor.set(0.5); base.scale.set(1 / 1.5); c.addChild(base);
+    const hd = txt('RETO DEL DÍA', 30, '#FFFFFF', 0.2); hd.anchor.set(0.5); hd.y = -78; c.addChild(hd);
+    const num = txt(String(D.day), 104, '#E5341E', 0.12); num.anchor.set(0.5); num.position.set(-28, 10); c.addChild(num);
+    const ci = ['mako', 'omi', 'miu'].indexOf(D.cat), ct = this.o.cats[ci], face = new Sprite(ct.tex); face.anchor.set(ct.ax, ct.ay); face.scale.set(120 / ct.tex.width); face.position.set(76, 66); face.rotation = 0.12; c.addChild(face);
+    const lv = txt(D.id, 30, '#1F2240', 0); lv.anchor.set(0.5); lv.position.set(-26, 78); lv.style.dropShadow = false; c.addChild(lv);
+    if (D.done) { const ck = new Sprite(this.T.check); ck.anchor.set(0.5); ck.scale.set(1 / 1.5 * 0.9); ck.position.set(-106, 74); c.addChild(ck); }
+    this.press(c, () => { SFX.whoosh(); this.hide(); this.o.onDaily?.(); });
+    this.item(c, x, y, d, 'pop', 0.82, {pulse: !D.done});
+    this.dailyC = c;
   }
 
   // ---------- pausa ----------
