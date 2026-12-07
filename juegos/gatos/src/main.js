@@ -1826,8 +1826,11 @@ async function main() {
   function dailyInfo() {
     const date = dayStr(), h = dayHash('gatos' + date), won = LEVELS.filter(id => id !== LEVELS[LEVELS.length - 1] && (() => { try { return !!localStorage.getItem('gatos.best.' + id); } catch (e) { return false; } })());
     const pool = won.length ? won : ['1-1'], id = pool[h % pool.length], cat = DAILY_CATS[(h >>> 8) % 3];
-    let done = false; try { done = localStorage.getItem(DAILY_KEY) === date; } catch (e) {}
-    return {date, id, cat, n: (levels[id]?.cats?.length || 3) + 1, done, day: +date.slice(8, 10), name: levels[id]?.name || id};
+    let done = false, st = null; try { done = localStorage.getItem(DAILY_KEY) === date; st = JSON.parse(localStorage.getItem(DAILY_KEY + 'Streak') || 'null'); } catch (e) {}
+    // racha: días seguidos cumpliendo el reto (se rompe si te saltas un día); cada 3.er día de racha el premio es doble
+    const [y, mo, dd] = date.split('-').map(Number), yd = new Date(y, mo - 1, dd - 1), yest = `${yd.getFullYear()}-${String(yd.getMonth() + 1).padStart(2, '0')}-${String(yd.getDate()).padStart(2, '0')}`;
+    const streak = st && (st.last === date || st.last === yest) ? st.n : 0, next = st && st.last === yest ? st.n + 1 : st && st.last === date ? st.n : 1;
+    return {date, id, cat, n: (levels[id]?.cats?.length || 3) + 1, done, day: +date.slice(8, 10), name: levels[id]?.name || id, streak, next, big: !done && next % 3 === 0};
   }
   const startDaily = () => { daily = dailyInfo(); buildLevel(daily.id, true); };
   const spellOk = () => !spell.used && !isBoss();
@@ -2649,12 +2652,14 @@ async function main() {
     // premio: +1 hechizo (el que menos tenga; empate → estambre)
     const rk = [['yarn', yarnInv], ['balloon', balInv], ['chili', chiInv], ['ice', iceInv], ['paw', pawInv + 2]].filter(([, n]) => n < YARN_MAX).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
     const dFirst = win && daily && !dailyInfo().done; // reto del día: la 1.ª victoria del día SIEMPRE da premio (con o sin 3 estrellas)
-    if (dFirst) try { localStorage.setItem(DAILY_KEY, daily.date); } catch (e) {}
+    const dI = dFirst ? dailyInfo() : null;
+    if (dFirst) try { localStorage.setItem(DAILY_KEY, daily.date); localStorage.setItem(DAILY_KEY + 'Streak', JSON.stringify({last: daily.date, n: dI.next})); } catch (e) {}
     const reward = (daily ? dFirst : win && stars === 3 && !spell.used && !isBoss()) && rk;   // en el reto solo el premio del día
-    if (reward === 'yarn') { yarnInv++; saveYarn(); } else if (reward === 'balloon') { balInv++; saveBal(); } else if (reward === 'chili') { chiInv++; saveChi(); } else if (reward === 'ice') { iceInv++; saveIce(); } else if (reward === 'paw') { pawInv++; savePaw(); }
+    const rwN = reward && dI?.big && {yarn: yarnInv, balloon: balInv, chili: chiInv, ice: iceInv, paw: pawInv}[reward] < YARN_MAX - 1 ? 2 : 1;   // racha de 3, 6, 9… días: premio doble
+    for (let i = 0; i < rwN; i++) { if (reward === 'yarn') { yarnInv++; saveYarn(); } else if (reward === 'balloon') { balInv++; saveBal(); } else if (reward === 'chili') { chiInv++; saveChi(); } else if (reward === 'ice') { iceInv++; saveIce(); } else if (reward === 'paw') { pawInv++; savePaw(); } }
     if (win && !daily) try { localStorage.setItem(key, JSON.stringify({score: Math.max(score, prev?.score || 0), stars: Math.max(stars, prev?.stars || 0)})); } catch (e) {}
     const final = win && levelId === LEVELS[LEVELS.length - 1]; // jefe final vencido: panel especial
-    ui.show({win, stars, score, best: Math.max(win && !daily ? score : 0, prev?.score || 0), record: record && !daily, name: daily ? `RETO DEL DÍA · ${level.name}` : final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final && !daily, final: final && !daily, daily: daily ? {first: !!dFirst, cat: DAILY_CATS.indexOf(daily.cat)} : null, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex, paw: pawCardTex}[reward] : null, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA', paw: 'ZARPAZO'}[reward] || 'ESTAMBRE'});
+    ui.show({win, stars, score, best: Math.max(win && !daily ? score : 0, prev?.score || 0), record: record && !daily, name: daily ? `RETO DEL DÍA · ${level.name}` : final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final && !daily, final: final && !daily, daily: daily ? {first: !!dFirst, cat: DAILY_CATS.indexOf(daily.cat), streak: dI?.next || 0} : null, rewardN: rwN, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex, paw: pawCardTex}[reward] : null, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA', paw: 'ZARPAZO'}[reward] || 'ESTAMBRE'});
   }
   // compat. con la prueba anterior: GAME.launch(vx, vy) dispara el gato que esté en la resortera
   function launch(vx, vy) { ui.closeCard(true); if (state === 'ready') { tutDone = true; sling.held = false; sling.pouch = {...sling.rest}; shoot({x: vx, y: vy}); } }

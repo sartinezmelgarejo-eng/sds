@@ -251,6 +251,9 @@ export class Menus {
     const ci = ['mako', 'omi', 'miu'].indexOf(D.cat), ct = this.o.cats[ci], face = new Sprite(ct.tex); face.anchor.set(ct.ax, ct.ay); face.scale.set(120 / ct.tex.width); face.position.set(76, 66); face.rotation = 0.12; c.addChild(face);
     const lv = txt(D.id, 30, '#1F2240', 0); lv.anchor.set(0.5); lv.position.set(-26, 78); lv.style.dropShadow = false; c.addChild(lv);
     if (D.done) { const ck = new Sprite(this.T.check); ck.anchor.set(0.5); ck.scale.set(1 / 1.5 * 0.9); ck.position.set(-106, 74); c.addChild(ck); }
+    // racha (días seguidos): pastillita abajo; si hoy toca premio doble, "×2" dorado que late con el calendario
+    if (D.streak > 1 || D.big) { const lb = D.big ? '¡PREMIO ×2!' : `RACHA ${D.streak}`, t = txt(lb, 30, D.big ? '#FFE27A' : '#FFB04A', 0.22), pw = t.width + 36;
+      const pill = new Graphics().roundRect(-pw / 2, -24, pw, 48, 24).fill(0x1F2240); pill.y = 140; t.anchor.set(0.5); t.y = 140; c.addChild(pill, t); }
     this.press(c, () => { SFX.whoosh(); this.hide(); this.o.onDaily?.(); });
     this.item(c, x, y, d, 'pop', 0.82, {pulse: !D.done});
     this.dailyC = c;

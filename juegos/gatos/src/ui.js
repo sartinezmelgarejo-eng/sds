@@ -248,11 +248,11 @@ export class UI {
     }
     // AB2: premio ganado (hechizo de estambre por 3 estrellas sin usar hechizo) — sale al lado de la lata con chispas y se mece
     if (r.win && r.reward) { const g = add(new Container(), 400, 40), y = new Sprite(r.reward); y.anchor.set(0.5); y.scale.set(r.rewardName === 'GLOBOS' ? 0.72 : r.rewardName === 'CHILE' ? 0.8 : 0.95); y.rotation = 0.15;
-      const p1 = txt('+1', 64, '#FFE27A'); p1.anchor.set(0.5); p1.position.set(r.rewardName === 'GLOBOS' ? 78 : 62, r.rewardName === 'GLOBOS' ? -62 : -52); const nm = txt(r.rewardName || 'ESTAMBRE', 34, {GLOBOS: '#FFC8DC', CHILE: '#FFC9A8', VENTISCA: '#CDEFFF', ZARPAZO: '#FFE2B8'}[r.rewardName] || '#E2CCFF'); nm.anchor.set(0.5); nm.position.set(0, 92);
+      const p1 = txt('+' + (r.rewardN || 1), 64, '#FFE27A'); p1.anchor.set(0.5); p1.position.set(r.rewardName === 'GLOBOS' ? 78 : 62, r.rewardName === 'GLOBOS' ? -62 : -52); const nm = txt(r.rewardName || 'ESTAMBRE', 34, {GLOBOS: '#FFC8DC', CHILE: '#FFC9A8', VENTISCA: '#CDEFFF', ZARPAZO: '#FFE2B8'}[r.rewardName] || '#E2CCFF'); nm.anchor.set(0.5); nm.position.set(0, 92);
       g.addChild(y, p1, nm); A.push({o: g, t0: 0.9 + r.stars * 0.55 + 0.45, dur: 0.45, k: 'pop', s: 1, reward: true}); }
     // puntaje que cuenta
     this.scoreTxt = add(txt('0', 110, '#FFFFFF'), 0, 262); this.scoreTxt.anchor.set(0.5); A.push({o: this.scoreTxt, t0: 0.35, dur: 0.3, k: 'pop'});
-    this.bestTxt = add(txt(r.daily ? (r.win ? (r.daily.first ? '¡VUELVE MAÑANA POR OTRO RETO!' : 'EL PREMIO DEL RETO ES UNO AL DÍA') : '¡INTÉNTALO OTRA VEZ!') : r.record ? '¡NUEVO RÉCORD!' : `MEJOR: ${r.best.toLocaleString('en-US')}`, 42, r.daily ? '#FFE2B8' : r.record ? '#A8F06A' : '#C9D2FF'), 0, 392); this.bestTxt.anchor.set(0.5);
+    this.bestTxt = add(txt(r.daily ? (r.win ? (r.daily.first ? (r.daily.streak > 1 ? `¡RACHA DE ${r.daily.streak} DÍAS SEGUIDOS!` : '¡VUELVE MAÑANA POR OTRO RETO!') : 'EL PREMIO DEL RETO ES UNO AL DÍA') : '¡INTÉNTALO OTRA VEZ!') : r.record ? '¡NUEVO RÉCORD!' : `MEJOR: ${r.best.toLocaleString('en-US')}`, 42, r.daily ? '#FFE2B8' : r.record ? '#A8F06A' : '#C9D2FF'), 0, 392); this.bestTxt.anchor.set(0.5);
     A.push({o: this.bestTxt, t0: r.win ? 0.9 + r.stars * 0.55 + 0.2 : 1.0, dur: 0.35, k: 'pop'});
     // botones
     const tb = r.win ? 0.9 + r.stars * 0.55 + 0.35 : 1.2;
