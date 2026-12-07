@@ -871,9 +871,12 @@ async function main() {
       if (gx > 0 && Math.abs(q.y - cy) < hh + m.h * 0.35) { const t = q.y - m.h * 0.5; if (!top || t < top.top) top = {top: t, x: q.x, gap: gx + 12}; } }
     for (const r of ropes) { if (!r.bal || r.cut) continue; const q = balPos(r);   // los globos de helio tampoco se tapan
       const gx = hw + BAL_R * 0.8 - Math.abs(q.x - cx);
-      if (gx > 0 && Math.abs(q.y - cy) < hh + BAL_R * 0.9) { const t = q.y - BAL_R; if (!top || t < top.top) top = {top: t, x: q.x, gap: gx + 12}; } }
+      if (gx > 0 && Math.abs(q.y - cy) < hh + BAL_R * 0.9) { if (r.d === b.d) { if (b.own) continue; return {own: 1}; } const t = q.y - BAL_R; if (!top || t < top.top) top = {top: t, x: q.x, gap: gx + 12}; } }
     return top;
   }
+  // cuánto recorrer el diálogo (lado `side`) para que su orilla libre TODOS los globos de helio de su propio ratón
+  function ownGap(b, side) { const p = b.d.body.position, cx = p.x + 70 * b.sc * side, hw = b.w * b.sc / 2; let g = 0;
+    for (const r of ropes) if (r.bal && !r.cut && r.d === b.d) { const q = balPos(r); g = Math.max(g, side * (q.x - cx) + BAL_R * 0.9 + 16 + hw); } return g; }
   function updateBubbles(dt) {
     for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.t += dt; const u = Math.min(1, b.t / 0.35), out = Math.max(0, (b.t - b.dur) / (b.fo || 0.25));
       if (b.d.dead || out >= 1) { b.c.destroy({children: true}); bubbles.splice(i, 1); continue; }
@@ -882,20 +885,22 @@ async function main() {
       if (b.side > 0 && app.screen.width / 2 + (p.x + (70 + b.w / 2) * b.sc - cam.x) * cam.zoom > app.screen.width - 8) flipBub(b);
       // AB2: el globo no tapa la cara de OTRO ratón (p. ej. el Rey de al lado): al salir, si a la derecha cae encima de uno y a la izquierda no, se voltea
       else if (b.side > 0 && !b.chk) { b.chk = 1; const R = bubMice(b, 1);
-        if (R) { const L = bubMice(b, -1); if (!L) flipBub(b);
+        // ratón colgado de SUS globos (que están justo arriba): el diálogo se va de lado, a la altura de los globos, sin taparlos
+        if (R && R.own) { b.own = 1; const gR = ownGap(b, 1), gL = ownGap(b, -1); if (gL < gR * 0.8 && !bubMice(b, -1, -gL)) flipBub(b); b.mx = b.side * (b.side > 0 ? gR : gL); b.mxMax = Math.max(b.w * b.sc * 0.48, Math.abs(b.mx)); }
+        else if (R) { const L = bubMice(b, -1); if (!L) flipBub(b);
           else { const sd = R.x > p.x ? -1 : 1, M = sd < 0 ? L : R; if (sd < 0) flipBub(b); b.mx = sd * Math.min(b.w * b.sc * 0.45, M.gap); } } }   // tapa de los dos lados: al lado contrario del que estorba y se recorre
       // si aun volteado se sale (ratón pegado a la orilla de la PANTALLA), el globo se recorre hacia adentro y la cola se estira
       // hacia el ratón (AB2: los globos nunca quedan cortados). Tope: si el ratón ya está fuera de cuadro, no lo persigue.
       const hw = (app.screen.width / 2 - 10) / cam.zoom, cx0 = p.x + 70 * b.sc * b.side, bw2 = b.w * b.sc / 2;
       const mx = b.mx || 0; let want = mx + Math.min(0, cam.x + hw - (cx0 + mx + bw2)) + Math.max(0, cam.x - hw - (cx0 + mx - bw2));
-      want = Math.max(-b.w * b.sc * 0.48, Math.min(b.w * b.sc * 0.48, want));
+      const wm = b.mxMax || b.w * b.sc * 0.48; want = Math.max(-wm, Math.min(wm, want));
       b.dx = b.t < 0.05 ? want : b.dx + (want - b.dx) * Math.min(1, dt * 14);
-      const ext = Math.round(b.oy / Math.max(0.3, b.sc)), tx = Math.round(-b.dx * b.side / Math.max(0.3, b.sc));
+      const ext = Math.round((b.oy + (b.own ? 110 * b.sc : 0)) / Math.max(0.3, b.sc)), tx = Math.round(-b.dx * b.side / Math.max(0.3, b.sc));
       if (Math.abs(ext - b.ext) > 3 || Math.abs(tx - b.tx) > 3) { b.ext = ext; b.tx = tx; b.pt.x = drawTail(b.tl, b.w, b.h, ext, tx) * b.side; }
       b.c.position.set(cx0 + b.dx, p.y - b.d.h * 0.5 - (b.h / 2 + 180) * b.sc + Math.sin(b.t * 3) * 6 - b.oy);
       b.c.scale.set(Math.max(0.05, backOutE(u, 2.4)) * (1 - out * (b.gone ? 0.7 : 0.3)) * b.sc); b.c.alpha = 1 - out; b.c.rotation = Math.sin(b.t * 4) * 0.03; }
     // globos de ratones distintos que se enciman: el más nuevo sube hasta quedar arriba del otro (se desliza suave)
-    for (let i = 0; i < bubbles.length; i++) { const b = bubbles[i]; if (b.gone) continue; let need = 0;
+    for (let i = 0; i < bubbles.length; i++) { const b = bubbles[i]; if (b.gone) continue; let need = b.own ? -70 * b.sc : 0;   // colgado: el diálogo baja a su lado y la cola apunta a su cabeza
       const bx = b.c.x, by = b.c.y + b.oy, bw = b.w * b.sc / 2, bh = b.h * b.sc / 2;
       for (let j = 0; j < i; j++) { const o = bubbles[j]; if (o.gone || o.d === b.d) continue; const ow = o.w * o.sc / 2, oh = o.h * o.sc / 2;
         if (Math.abs(bx - o.c.x) < bw + ow + 10) { const top = o.c.y - oh - 14; if (by + bh > top && by - bh < o.c.y + oh) { need = Math.max(need, by + bh - top);
