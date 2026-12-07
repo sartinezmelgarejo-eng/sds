@@ -1823,7 +1823,8 @@ async function main() {
   let daily = null, modRoom = -1; const DAILY_KEY = 'gatos.daily', DAILY_CATS = ['mako', 'omi', 'miu'];
   // MODIFICADOR del reto (como los retos temáticos de AB2): algunos días la fortaleza arranca CONGELADA (ventisca gratis en cada sala,
   // todo frágil) o TODOS LOS RATONES CON CASCO (ratoncitos → dedal, más duros). ?daymod=ice|helmet|none para pruebas.
-  const DAILY_MODS = [null, 'ice', 'helmet'], MOD_TXT = {ice: '¡FORTALEZA CONGELADA!', helmet: '¡TODOS CON CASCO!'};
+  // 'tnt' = ¡RATONES CON CUETES! (los cerdos con TNT de AB2): uno sí y uno no de los ratones normales carga su cajita → reacciones en cadena.
+  const DAILY_MODS = [null, 'ice', 'helmet', 'tnt'], MOD_TXT = {ice: '¡FORTALEZA CONGELADA!', helmet: '¡TODOS CON CASCO!', tnt: '¡RATONES CON CUETES!'};
   const dayStr = () => { const q = new URLSearchParams(location.search).get('daydate'); if (q) return q; const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const dayHash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   function dailyInfo() {
@@ -4492,8 +4493,11 @@ async function main() {
         Object.assign(dyn[dyn.length - 1], {patrol: b.patrol, speed: b.speed || 160, dir: 1, vx: 0, stun: 0, bar, dust: 0});
         if (fly) { dyn[dyn.length - 1].enter = {t: 0, y: cy, ry: 0}; bar.alpha = 0; Body.setPosition(body, {x: b.x, y: cy - ENTER_DROP}); } }
     });
-    R.mice.forEach(m => {
+    // reto ¡RATONES CON CUETES!: uno sí y uno no de los ratones de a pie (no la Rata Jefa ni el que va montado), mínimo uno por sala
+    const tntPick = new Set(); if (daily?.mod === 'tnt') { const el = R.mice.map((m, i) => i).filter(i => !R.mice[i].ride && R.mice[i].k !== 'boss' && !R.mice[i].tnt); el.forEach((i, k) => { if (k % 2 === 0) tntPick.add(i); }); }
+    R.mice.forEach((m, mi) => {
       if (daily?.mod === 'helmet' && m.k === 'small') m = {...m, k: 'thimble'};   // reto ¡TODOS CON CASCO!
+      if (tntPick.has(mi)) m = {...m, tnt: 1};
       const body = Bodies.circle(m.x, GROUND - m.y, m.r * 0.92, {density: 0.0012, friction: 0.8, restitution: 0.05, label: 'mouse'});
       Sleeping.set(body, true);
       // la Rata Jefa va montada en la aspiradora: despierta, sin rodar (se desliza con la fricción)
@@ -4582,7 +4586,7 @@ async function main() {
   });
   let hatDirty = false; const QS0 = new URLSearchParams(location.search);
   const menus = new Menus(app, {
-    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv, modTex: {ice: blizTex, helmet: mouseTex('thimble', 50, 'normal')},
+    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv, modTex: {ice: blizTex, helmet: mouseTex('thimble', 50, 'normal'), tnt: blockTex('tnt', 64, 50, 5, 0)},
     onPlay: id => { daily = null; buildLevel(id, true); }, getDaily: dailyInfo, onDaily: startDaily,
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },
     getHat: n => hats[n] || 'none', onHat: (n, h) => { setHat(n, h); hatDirty = true; }, allHats: QS0.has('allhats'),
