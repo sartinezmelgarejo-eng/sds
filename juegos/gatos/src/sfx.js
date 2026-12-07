@@ -371,3 +371,8 @@ export function snort(pitch = 1) { if (!ok('snort', 0.5)) return; const t = ctx.
 export function slurp(pitch = 1) { if (!ok('slurp', 0.6)) return; const t = ctx.currentTime;
   tone(t, 220 * pitch, 'triangle', 0.14, 0.32, 260 * pitch); tone(t + 0.1, 250 * pitch, 'sine', 0.08, 0.22, 210 * pitch);
   noise(t + 0.3, 0.16, 'bandpass', 1400, 2.5, 0.22, 0.14, 3800); tone(t + 0.32, 900 * pitch, 'sine', 0.07, 0.08, 1500 * pitch); }
+// tragona decepcionada (el gato pasó de largo): "aaay…" que baja como trombón triste + soplido de suspiro
+export function aww(pitch = 1) { if (!ok('aww', 0.8)) return; const t = ctx.currentTime;
+  tone(t, 392 * pitch, 'triangle', 0.1, 0.26, 370 * pitch); tone(t + 0.24, 349 * pitch, 'triangle', 0.1, 0.26, 330 * pitch);
+  tone(t + 0.48, 311 * pitch, 'triangle', 0.11, 0.6, 233 * pitch); tone(t + 0.48, 156 * pitch, 'sine', 0.05, 0.6, 117 * pitch);
+  noise(t + 0.55, 0.5, 'lowpass', 900, 0.7, 0.06, 0.45, 300); }

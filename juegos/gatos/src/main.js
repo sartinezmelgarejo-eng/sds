@@ -551,13 +551,21 @@ async function main() {
     if (!flowers.length) return;
     hungT -= dt; if (hungT <= 0) { hungT = 0.06; const t = state === 'ready' ? trapAimPath() : trapFlyTarget();
       if (!(!t && hungF && (hungMiss += 0.06) < 0.25)) { hungMiss = 0;
-        if (t !== hungF) { hungF = t; if (t) { hungN++; hungLog.push([F_IDX(t), state === 'ready' ? 'apunta' : 'vuela']); if ((t.want || 0) < 0.2) { t.lick = 0; SFX.slurp(t.kind === 'boiler' ? 0.7 : t.kind === 'kettle' ? 0.9 : 1.15); } } } } }
+        if (t !== hungF) { const o = hungF; hungF = t; if (o && state !== 'ready' && (o.want || 0) > 0.35 && !o.hold && !(flying && flying.gulp)) trapSad(o); if (t) { hungN++; hungLog.push([F_IDX(t), state === 'ready' ? 'apunta' : 'vuela']); if ((t.want || 0) < 0.2) { t.lick = 0; SFX.slurp(t.kind === 'boiler' ? 0.7 : t.kind === 'kettle' ? 0.9 : 1.15); } } } } }
     const zf = Math.max(1, 34 / (cam.zoom * CAT_R));
     for (const F of flowers) { const on = F === hungF && !F.hold;
+      if (F.sadT != null && (on || F.hold || (F.sadT += dt) > SAD_DUR)) { F.sadT = null; F.sadG.visible = false; }   // vuelve el hambre / se lo tragó / se le pasó
+      const S = F.sadT == null ? 0 : sadEnv(F.sadT);
+      if (S && !F.sighed && F.sadT > 0.5) { F.sighed = 1; const g = F.tongue.toGlobal({x: 0, y: 0}), q = fxWorld(g); fx.smoke(q.x, q.y, F.r * 0.14, 3, 0xEDE6DC); }
       F.want = Math.max(0, Math.min(1, (F.want || 0) + (on ? dt * 4 : -dt * 2.5))); if (F.hold) F.want = 0;   // al tragar, la lengua se mete de golpe
       if (!F.tongue) continue; const w = F.want;
-      F.lick = (F.lick || 0) + dt; F.tongue.visible = w > 0.02;
-      if (F.tongue.visible) { const L = Math.min(1, w * 1.6), lk = Math.sin(F.lick * 9);
+      F.lick = (F.lick || 0) + dt; F.tongue.visible = w > 0.02 || S > 0;
+      if (F.sadG) { F.sadG.visible = S > 0; F.sadG.alpha = Math.min(1, S * 1.6); }
+      if (S > 0 && w < 0.5) {   // decepción: la lengua cuelga floja, se mece despacito y se mete poco a poco
+        const L = 0.85 * (1 - Math.max(0, F.sadT - 0.9) / (SAD_DUR - 0.9));
+        F.tongue.scale.set(0.25 + 0.75 * Math.max(0, L), 0.8);
+        F.tongue.rotation = F.tBase + (F.kind === 'boiler' ? 0.05 : 0.95) * S + Math.sin(F.sadT * 3.2) * 0.08; }
+      else if (F.tongue.visible) { const L = Math.min(1, w * 1.6), lk = Math.sin(F.lick * 9);
         F.tongue.scale.set(0.25 + 0.75 * L, (0.7 + 0.3 * L) * (1 + 0.08 * Math.sin(F.lick * 18)));
         F.tongue.rotation = F.tBase + lk * (F.kind === 'boiler' ? 0.3 : 0.45) * L; }
       if (w > 0.5 && Math.random() < dt * 2.5 * w) {   // babita que cuelga y cae
@@ -567,6 +575,24 @@ async function main() {
     }
   }
   const F_IDX = F => flowers.indexOf(F);
+  // DECEPCIÓN (AB2: lo que "quería" al pájaro se desinfla cuando pasa de largo): párpados caídos tristes, la lengua cuelga floja
+  // y se mete despacito, se encoge tantito, suspira (bocanada) y "aaay…". Dura SAD_DUR s; la cancela el hambre nueva o tragar.
+  const SAD_DUR = 1.9, sadEnv = t => Math.min(1, t / 0.15) * (t < 1.4 ? 1 : Math.max(0, 1 - (t - 1.4) / (SAD_DUR - 1.4)));
+  let sadN = 0; const sadLog = [];
+  function trapSad(F) {
+    if (!F.sadG) return; F.sadT = 0; F.sighed = 0; sadN++; sadLog.push(F_IDX(F)); F.lick = 0;
+    SFX.aww(F.kind === 'boiler' ? 0.75 : F.kind === 'kettle' ? 0.9 : 1.1);
+  }
+  // párpados de decepción: mitad de arriba del ojo tapada, con la orilla inclinada hacia afuera (cara de "ay, no")
+  function addSadLids(F) {
+    const e = F.eg, r = F.r, g = new Graphics(); if (!e) return;
+    e.xs.forEach((ex, k) => { const cx = ex * r, cy = e.y, rx = e.rx * r, ry = e.ry * r, out = k === 0 ? -1 : 1;
+      const cut = x => cy - ry * 0.12 + ((x - cx) * out) / rx * ry * 0.3;   // más bajo hacia la orilla de afuera
+      const pts = []; for (let i = 0; i < 40; i++) { const q = i / 40 * Math.PI * 2, x = cx + Math.cos(q) * rx; pts.push(x, Math.min(cy + Math.sin(q) * ry, cut(x))); }
+      g.poly(pts).fill(e.col);
+      g.moveTo(cx - rx * 0.92, cut(cx - rx * 0.92)).lineTo(cx + rx * 0.92, cut(cx + rx * 0.92)).stroke({color: 0x1B1D2A, width: 4, cap: 'round'}); });
+    g.visible = false; F.bell.addChildAt(g, F.bell.getChildIndex(F.lids)); F.sadG = g;
+  }
   function fxWorld(g) { return {x: cam.x + (g.x - app.screen.width / 2) / cam.zoom, y: cam.y + (g.y - app.screen.height / 2) / cam.zoom}; }
   // lengua de la tragona: rosa con raya al centro; sale de la garganta (flor) o de debajo de la tapa (tetera/caldera)
   function addTongue(F) {
@@ -578,7 +604,7 @@ async function main() {
     if (F.kind === 'boiler') { t.position.set(-r * 0.14, -r * 0.56); F.tBase = 1.45; F.bell.addChild(t); }   // la caldera: por la rejilla-boca, colgando
     else if (F.lv) { t.position.set(F.lidX + r * 0.15, F.lidY + r * 0.02); F.tBase = -0.5; F.bell.addChildAt(t, F.bell.getChildIndex(F.lid)); }
     else { t.position.set(r * 0.6, r * 0.12); F.tBase = 0.35; F.bell.addChild(t); }
-    F.tongue = t;
+    F.tongue = t; addSadLids(F);
   }
   function aimSweat(d) {   // gotita de sudor que resbala por un lado de la frente
     const p = d.body.position, sd = Math.random() < 0.5 ? -1 : 1;
@@ -3041,7 +3067,7 @@ async function main() {
     actors.addChild(sp); roomSp.push(sp, sh);
     // punta del pico en el mundo: de ahí sale disparado
     const mx = x + sx * tx, my = y + ty;
-    flowers.push({kind: 'kettle', x, y, r, a, v: F.v || 23, sp, bell, pup, lids, cheeks, lid, hot, flame, hold: null, kick: 0, gulp: 0, blinkAt: 2 + Math.random() * 3, i, mx, my, hl: 0.75, lidY: lid.position.y, lidX: lid.position.x, lv: {y: 0, vy: 0, r: 0, vr: 0}, steam: 0});
+    flowers.push({kind: 'kettle', eg: {xs: [-0.3, 0.12], y: EY, rx: 0.15, ry: 0.18, col: 0x2A62B8}, x, y, r, a, v: F.v || 23, sp, bell, pup, lids, cheeks, lid, hot, flame, hold: null, kick: 0, gulp: 0, blinkAt: 2 + Math.random() * 3, i, mx, my, hl: 0.75, lidY: lid.position.y, lidX: lid.position.x, lv: {y: 0, vy: 0, r: 0, vr: 0}, steam: 0});
     addTrap(flowers[flowers.length - 1], [[-0.92, 0.98], [0.92, 0.98], [1.0, 0.1], [0.62, -0.68], [0, -0.78], [-0.62, -0.68], [-1.0, 0.1]]);
   }
   // CALDERA TRAGONA (versión de La Guarida): caldera de cobre remachada sobre su fogón de carbón, con chimenea, manómetro y
@@ -3107,7 +3133,7 @@ async function main() {
     lids.visible = false; cheeks.scale.set(0); bell.addChild(hot, cheeks, eyes, pup, lids, wheel, ndl);
     actors.addChild(sp); roomSp.push(sp);
     const mx = x + sx * tx, my = y + ty;
-    flowers.push({kind: 'boiler', x, y, r, a, v: F.v || 22, sp, bell, pup, lids, cheeks, lid, hot, flame, wheel, ndl, hold: null, kick: 0, gulp: 0, blinkAt: 2 + Math.random() * 3, i, mx, my, hl: 0.8, lidY: lid.position.y, lidX: lid.position.x, lv: {y: 0, vy: 0, r: 0, vr: 0}, steam: 0,
+    flowers.push({kind: 'boiler', eg: {xs: [-0.34, 0.06], y: EY, rx: 0.145, ry: 0.16, col: 0xA85A2A}, x, y, r, a, v: F.v || 22, sp, bell, pup, lids, cheeks, lid, hot, flame, wheel, ndl, hold: null, kick: 0, gulp: 0, blinkAt: 2 + Math.random() * 3, i, mx, my, hl: 0.8, lidY: lid.position.y, lidX: lid.position.x, lv: {y: 0, vy: 0, r: 0, vr: 0}, steam: 0,
       cx: x - sx * r * 0.51, cy: y - r * 1.36});   // boca de la chimenea
     addTrap(flowers[flowers.length - 1], [[-0.8, 1.0], [0.8, 1.0], [0.84, -0.45], [0.5, -0.74], [-0.5, -0.74], [-0.84, -0.45]]);
   }
@@ -3199,7 +3225,7 @@ async function main() {
       for (const sy of [-1, 1]) cheeks.circle(r * 0.18, sy * r * 0.42, r * 0.26).fill(0xF25AA6).stroke({color: INK, width: 4}).circle(r * 0.12, sy * r * 0.42 - r * 0.08, r * 0.07).fill({color: 0xFFFFFF, alpha: 0.5});
       lids.visible = false; cheeks.scale.set(0); bell.addChild(cheeks, eyes, pup, lids);
       actors.addChildAt(st, 0); actors.addChild(sp); roomSp.push(st, sp);
-      flowers.push({x, y, r, a, v: F.v || 21, sp, bell, pup, lids, cheeks, hold: null, kick: 0, gulp: 0, blinkAt: 2 + Math.random() * 3, i});
+      flowers.push({eg: {xs: [-0.38, -0.02], y: -r * 0.06, rx: 0.14, ry: 0.17, col: 0xD83A88}, x, y, r, a, v: F.v || 21, sp, bell, pup, lids, cheeks, hold: null, kick: 0, gulp: 0, blinkAt: 2 + Math.random() * 3, i});
       addTrap(flowers[flowers.length - 1], Array.from({length: 10}, (_, k) => { const q = k * Math.PI / 5; return [-0.25 * ca + Math.cos(q) * 0.55, -0.25 * sa + Math.sin(q) * 0.55]; }));   // bulbo de la campanilla (sin la boca)
     }
   }
@@ -3208,7 +3234,8 @@ async function main() {
       const w = Math.sin((1 - F.kick) * Math.PI * 3) * F.kick, q = F.gulp, hw = (F.want || 0) * (1 - q), hb = hw * (1 + 0.06 * Math.sin(time * 14));
       F.bell.rotation = Math.sin(time * 1.3 + F.i * 2) * 0.05 + (F.hold ? Math.sin(time * 40) * 0.03 : 0) + hw * Math.sin(time * 7) * 0.04;
       // con hambre (le apuntan): se estira hacia la boca y la abre (la flor: más alta de boca; tetera/caldera: más alta, como de puntitas)
-      F.bell.scale.set((1 + Math.sin(time * 2.2 + F.i) * 0.02 - q * 0.18 + w * 0.35 + hb * (F.lv ? -0.04 : 0.12)), (1 + q * 0.2 - w * 0.22 + hb * (F.lv ? 0.1 : 0.14)));
+      const sd = F.sadT == null ? 0 : sadEnv(F.sadT);
+      F.bell.scale.set((1 + Math.sin(time * 2.2 + F.i) * 0.02 - q * 0.18 + w * 0.35 + hb * (F.lv ? -0.04 : 0.12) + sd * 0.05), (1 + q * 0.2 - w * 0.22 + hb * (F.lv ? 0.1 : 0.14) - sd * 0.1));
       F.cheeks.scale.set(q * (1 + Math.sin(time * 30) * 0.05));
       // pupilas: miran al gato en vuelo (o al que está en la resortera); en coordenadas locales de la campanilla
       const tg = flying?.body.position || onSling?.sprite?.position; if (tg) { let dx = tg.x - F.x, dy = tg.y - F.y; const c = Math.cos(F.sp.rotation), s2 = Math.sin(F.sp.rotation);
@@ -3570,6 +3597,6 @@ async function main() {
   }
 
   const toScreen = (x, y) => ({x: app.screen.width / 2 + (x - cam.x) * cam.zoom, y: app.screen.height / 2 + (y - cam.y) * cam.zoom});
-  window.GAME = {sayM: (i, s, dur = 2) => say(dyn[i], s, dur), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
+  window.GAME = {sayM: (i, s, dur = 2) => say(dyn[i], s, dur), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
 }
 main().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="color:#fff">${e.stack || e}</pre>`); });
