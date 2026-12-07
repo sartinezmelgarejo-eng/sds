@@ -431,3 +431,7 @@ export function portFreeze() { if (!ok('pfrz', 0.3)) return; const t = ctx.curre
 // el aro se descongela: el remolino ARRANCA otra vez (zumbido que sube rápido + campanita)
 export function portThaw() { if (!ok('pthw', 0.3)) return; const t = ctx.currentTime;
   tone(t + 0.05, 140, 'sine', 0.07, 0.45, 820); tone(t + 0.05, 150, 'sine', 0.05, 0.45, 830); tone(t + 0.3, 1320, 'sine', 0.05, 0.3, 1980); noise(t, 0.35, 'bandpass', 1200, 2.5, 0.08, 0.3, 4800); }
+// aspas que se traban con el hielo: el giro se frena rechinando (tono que baja + raspones) y un crujido final de escarcha
+export function spinJam() { if (!ok('sjam', 0.4)) return; const t = ctx.currentTime;
+  tone(t, 220, 'sawtooth', 0.035, 0.6, 70); for (let i = 0; i < 5; i++) noise(t + i * (0.08 + i * 0.03), 0.05, 'bandpass', rnd(700, 1100) - i * 100, 4, 0.06, 0.05);
+  noise(t + 0.62, 0.25, 'highpass', 4800, 0.8, 0.07, 0.2, 7000); tone(t + 0.62, 2800, 'sine', 0.02, 0.2, 3400); }
