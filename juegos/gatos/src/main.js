@@ -591,9 +591,18 @@ async function main() {
       if (x > SLING.x + 200) { const hit = Query.point(occ, {x, y}); if (hit.length) return hit[0].bumper || null; } }
     return null;
   }
+  // en vuelo: el rebotador al que el gato va derechito (recta corta en la dirección de la velocidad) se agacha listo
+  function stageFlyTarget() {
+    if (!bumpers.length || !flying || flying.exploded || flying.fade || flying.gulp || flying.loop) return null;
+    const p = flying.body.position, v = flying.body.velocity, sp = Math.hypot(v.x, v.y); if (sp < 1) return null;
+    const ux = v.x / sp, uy = v.y / sp, R = CAT_R * 0.6;
+    for (let d = 0; d < 700; d += 25) { const x = p.x + ux * d, y = p.y + uy * d;
+      for (const b of bumpers) { const B = b.body.bounds; if (time - (b.hitT ?? -9) > 0.6 && x > B.min.x - R && x < B.max.x + R && y > B.min.y - R && y < B.max.y + R) return b; } }
+    return null;
+  }
   function stageAim(dt) {
-    stgT -= dt; if (stgT <= 0) { stgT = 0.06; const t = stageAimPath();
-      if (!(!t && stgOn && sling.aiming && (stgMiss += 0.06) < 0.25)) { stgMiss = 0;
+    stgT -= dt; if (stgT <= 0) { stgT = 0.06; const t = state === 'ready' ? stageAimPath() : stageFlyTarget();
+      if (!(!t && stgOn && (sling.aiming || flying) && (stgMiss += 0.06) < 0.25)) { stgMiss = 0;
         if (t !== stgOn) { stgOn = t; if (t) { stgN++; const isP = portals.includes(t); stgLog.push([isP ? 'aro' : 'rebota', isP ? t.i : bumpers.indexOf(t)]);
           if ((t.aimK || 0) < 0.2) { if (isP) SFX.portLock(); else { SFX.bumpReady(!!t.bed); t.aimHop = 0; } } } } } }
     for (const P of portals) { const on = P === stgOn || portals[P.i ^ 1] === stgOn;   // la pareja del aro apuntado también responde (más leve)
@@ -2901,7 +2910,8 @@ async function main() {
       const up = Math.max(0, -ny), cat = o.label === 'cat', e = again ? 0.5 : 0.45 + (cat ? 0.7 : 0.4) * up, out = Math.max(-vn * e, up > 0.5 && !again ? (cat ? 7 : 3) : 0), dv = out - vn;   // de arriba: trampolín; de lado: rebote suave
       Sleeping.set(o, false); Body.setVelocity(o, {x: o.velocity.x + nx * dv, y: o.velocity.y + ny * dv});
       const k = Math.min(1, -vn / 16); if (k > bp.wob * 0.6) { bp.wob = 0.12 + 0.2 * k; bp.t = 0; }
-      bp.n = (bp.n || 0) + 1; (bp.bed ? SFX.spring : SFX.boing)(0.35 + 0.6 * k); const sp = pr.collision.supports?.[0] || o.position;
+      bp.n = (bp.n || 0) + 1; bp.aimK = 0; bp.hitT = time;   // el agachado se suelta de golpe en el rebote
+       (bp.bed ? SFX.spring : SFX.boing)(0.35 + 0.6 * k); const sp = pr.collision.supports?.[0] || o.position;
       fx.burst('star', sp.x, sp.y, Math.round(3 + 5 * k), 260, {up: 120, size: 0.5, life: 0.6, g: 500}); if (bp.bed) fx.burst('smoke', sp.x, sp.y, Math.round(2 + 4 * k), 160, {up: 40, size: 0.6, life: 0.9, g: -30});   // polvo viejo del colchón if (k > 0.4) cam.shake(4 + 6 * k);
       if (o.label === 'cat' && flying && o === flying.body && k > 0.3) flying.sprite.scale.set(0.5 * 1.25, 0.5 * 0.75);   // squash del gato
     }
