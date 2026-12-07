@@ -196,7 +196,14 @@ export class UI {
   hideBanner() { this.banTime = -1; this.ban.visible = false; }
   // botón gordito: se hunde al presionar y rebota al soltar
   button(t, cb, base = 1) { return makeButton(t, cb, base); }
-  setLevelName(s) { this.lvlName.text = s; }
+  // b = {mod: textura|null, ring: color} en el reto del día → pastilla roja "RETO" (+ medallón del modificador) después del nombre/puntitos
+  setLevelName(s, b = null) { this.lvlName.text = s;
+    if (this.dayB) { this.dayB.destroy({children: true}); this.dayB = null; } if (!b) return;
+    const c = new Container(), t = txt('RETO DEL DÍA', 30, '#FFFFFF', 0.2), pw = t.width + 40, pill = new Graphics().roundRect(0, -26, pw, 56, 28).fill(0x1F2240).roundRect(0, -30, pw, 56, 28).fill(0xE5341E).stroke({color: 0x1F2240, width: 6});
+    t.anchor.set(0.5); t.position.set(pw / 2, -2); c.addChild(pill, t);
+    if (b.mod) { const md = new Graphics().circle(0, 4, 36).fill(0x1F2240).circle(0, 0, 36).fill(b.ring).stroke({color: 0x1F2240, width: 6}), ic = new Sprite(b.mod);
+      ic.anchor.set(0.5); ic.scale.set(60 / Math.max(b.mod.width, b.mod.height)); md.addChild(ic); md.position.set(pw + 30, -2); c.addChild(md); c.md = md; }
+    this.hud.addChild(c); this.dayB = c; this.dayT = 0; }
   setRooms(n, i) {
     const C = this.roomDots; C.removeChildren().forEach(c => c.destroy()); C.visible = n > 1; if (n < 2) return;
     for (let k = 0; k < n; k++) {
@@ -308,6 +315,8 @@ export class UI {
     const sw = this.app.screen.width, sh = this.app.screen.height;
     const hs = Math.min(sw / W, sh / H) * 1.25; this.hud.scale.set(hs);
     bounceButtons(this.hud.children, dt);
+    if (this.dayB) { const x0 = this.roomDots.visible ? this.roomDots.x + (this.roomDots.children.length - 1) * 72 + 52 : this.lvlName.x + this.lvlName.width + 30;
+      this.dayB.position.set(x0, 90); this.dayT += dt; if (this.dayB.md) this.dayB.md.rotation = 0.12 * Math.sin(this.dayT * 2.2); }
     if (this.roomDots.visible) { this.roomDots.position.set(this.lvlName.x + this.lvlName.width + 56, 92); this.roomPulse = Math.max(0, this.roomPulse - dt); this.rt = (this.rt || 0) + dt;
       for (const g of this.roomDots.children) g.scale.set(g.cur ? 1 + 0.08 * Math.sin(this.rt * 6) + this.roomPulse * 0.8 * Math.sin(this.roomPulse * 18) : 1); }
     if (this.banTime >= 0) {

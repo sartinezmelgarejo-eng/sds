@@ -1825,6 +1825,7 @@ async function main() {
   // todo frágil) o TODOS LOS RATONES CON CASCO (ratoncitos → dedal, más duros). ?daymod=ice|helmet|none para pruebas.
   // 'tnt' = ¡RATONES CON CUETES! (los cerdos con TNT de AB2): uno sí y uno no de los ratones normales carga su cajita → reacciones en cadena.
   const DAILY_MODS = [null, 'ice', 'helmet', 'tnt'], MOD_TXT = {ice: '¡FORTALEZA CONGELADA!', helmet: '¡TODOS CON CASCO!', tnt: '¡RATONES CON CUETES!'};
+  let modT = null; const modTexs = () => modT || (modT = {ice: blizTex, helmet: mouseTex('thimble', 50, 'normal'), tnt: blockTex('tnt', 64, 50, 5, 0)});   // medallones (calendario y HUD)
   const dayStr = () => { const q = new URLSearchParams(location.search).get('daydate'); if (q) return q; const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const dayHash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   function dailyInfo() {
@@ -3020,6 +3021,7 @@ async function main() {
     state = 'intro'; onSling = null; flying = null; aimPtr = null; aimHold = aimNerv = aimPeak = 0; aimPrev = false; sling.aiming = sling.held = false; sling.pull = {x: 0, y: 0}; sling.pouch = {...sling.rest}; sling.pv = {x: 0, y: 0};
     roomIdx = 0; roomShots = 0; stampT = null; stamp.visible = false; roomSp.length = 0; ui.setRooms(rooms().length, 0);
     if (daily && daily.id !== id) daily = null;
+    if (daily) ui.setLevelName(level.name, {mod: daily.mod ? modTexs()[daily.mod] : null, ring: {ice: 0xCFEFFF, tnt: 0xFFC9A0}[daily.mod] || 0xFFE9B0});
     modRoom = -1; buildRoom(level, fly); syncFloors();
     const lvCats = daily ? Array(daily.n).fill(daily.cat) : level.cats;
     lvCats.forEach((n, i) => {
@@ -4586,7 +4588,7 @@ async function main() {
   });
   let hatDirty = false; const QS0 = new URLSearchParams(location.search);
   const menus = new Menus(app, {
-    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv, modTex: {ice: blizTex, helmet: mouseTex('thimble', 50, 'normal'), tnt: blockTex('tnt', 64, 50, 5, 0)},
+    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv, modTex: modTexs(),
     onPlay: id => { daily = null; buildLevel(id, true); }, getDaily: dailyInfo, onDaily: startDaily,
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },
     getHat: n => hats[n] || 'none', onHat: (n, h) => { setHat(n, h); hatDirty = true; }, allHats: QS0.has('allhats'),
