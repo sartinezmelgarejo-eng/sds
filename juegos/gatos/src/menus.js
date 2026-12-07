@@ -253,7 +253,7 @@ export class Menus {
     const lv = txt(D.id, 30, '#1F2240', 0); lv.anchor.set(0.5); lv.position.set(-26, 78); lv.style.dropShadow = false; c.addChild(lv);
     // modificador del día: medallón en la esquina (copo/ventisca = congelada, ratón con dedal = todos con casco, caja de cuetes = ratones con cuetes) que se mece
     const mt = D.mod && this.o.modTex?.[D.mod];
-    if (mt) { const md = new Container(), ring = new Graphics().circle(0, 4, 40).fill(0x1F2240).circle(0, 0, 40).fill(D.mod === 'ice' ? 0xCFEFFF : D.mod === 'tnt' ? 0xFFC9A0 : 0xFFE9B0).stroke({color: 0x1F2240, width: 7});
+    if (mt) { const md = new Container(), ring = new Graphics().circle(0, 4, 40).fill(0x1F2240).circle(0, 0, 40).fill(D.mod === 'ice' ? 0xCFEFFF : D.mod === 'tnt' ? 0xFFC9A0 : D.mod === 'dark' ? 0xB8C0F0 : 0xFFE9B0).stroke({color: 0x1F2240, width: 7});
       const ic = new Sprite(mt); ic.anchor.set(0.5); ic.scale.set(74 / Math.max(mt.width, mt.height)); md.addChild(ring, ic); md.position.set(96, -2); md.rotation = 0.1; c.addChild(md); c.modB = md; }
     if (D.done) { const ck = new Sprite(this.T.check); ck.anchor.set(0.5); ck.scale.set(1 / 1.5 * 0.9); ck.position.set(-106, 74); c.addChild(ck); }
     // racha (días seguidos): pastillita abajo; si hoy toca premio doble, "×2" dorado que late con el calendario
