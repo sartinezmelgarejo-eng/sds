@@ -143,6 +143,7 @@ export class Menus {
     this.btn(this.T.play, () => this.showSelect(), 0.66, W / 2, 1340, 3.95, true);
     this.soundBtn(W - 110, H - 110, 4.1);
     this.btn(this.T.hatBtn, () => { SFX.whoosh(); this.showHats('title'); }, 0.55, 110, H - 110, 4.1, this.newHats().length > 0);
+    this.dailyBtn(300, H - 128, 4.2);
   }
 
   // ---------- selector de niveles ----------
