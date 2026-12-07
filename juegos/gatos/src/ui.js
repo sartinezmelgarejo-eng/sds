@@ -227,6 +227,9 @@ export class UI {
     // animaciones: {o, t0, kind}
     const A = this.anims;
     A.push({o: panel, t0: 0, dur: 0.38, k: 'pop'}, {o: title, t0: 0.12, dur: 0.4, k: 'drop'}, {o: sub, t0: 0.25, dur: 0.3, k: 'pop'});
+    // reto con modificador: su medallón a la izquierda del subtítulo (como en el calendario y el HUD)
+    if (r.modTex) { const md = add(new Graphics().circle(0, 4, 38).fill(0x1F2240).circle(0, 0, 38).fill(r.modRing).stroke({color: 0x1F2240, width: 6}), -sub.width / 2 - 56, -352), ic = new Sprite(r.modTex);
+      ic.anchor.set(0.5); ic.scale.set(62 / Math.max(r.modTex.width, r.modTex.height)); md.addChild(ic); md.rotation = -0.12; A.push({o: md, t0: 0.32, dur: 0.35, k: 'pop'}); }
     if (r.win) {
       // tres estrellas en arco (la de en medio más grande y más alta), caen una a una
       const pos = [[-300, -150, 0.85, -0.18], [0, -195, 1.05, 0], [300, -150, 0.85, 0.18]];
