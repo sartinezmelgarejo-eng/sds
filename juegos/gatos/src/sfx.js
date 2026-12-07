@@ -314,6 +314,14 @@ export function warp() { if (!ok('warp', 0.12)) return; const t = ctx.currentTim
 export function portHum(v = 1) { if (!ok('phum', 0.4)) return; const t = ctx.currentTime, p = 0.035 * v;
   tone(t, 392, 'sine', p, 0.5); tone(t, 396.5, 'sine', p, 0.5); tone(t + 0.02, 784, 'triangle', p * 0.35, 0.4);
   if (Math.random() < 0.5) tone(t + rnd(0.05, 0.25), rnd(2200, 3200), 'sine', p * 0.5, 0.18); }
+// el aro al que apuntas "te reconoce": campanitas que suben + brillo (dos notas en quinta, la 2.ª se desliza arriba)
+export function portLock() { if (!ok('plock', 0.35)) return; const t = ctx.currentTime;
+  tone(t, 660, 'sine', 0.05, 0.35, 990); tone(t + 0.07, 990, 'triangle', 0.035, 0.3, 1480); noise(t, 0.25, 'bandpass', 3000, 4, 0.04, 0.22, 6000);
+  tone(t + 0.18, 2640, 'sine', 0.025, 0.2); }
+// rebotador que se agacha listo para el gato: crujido de resorte que se comprime (grave que baja) + "bwip" chiquito
+export function bumpReady(bed = false) { if (!ok('bready', 0.35)) return; const t = ctx.currentTime;
+  tone(t, bed ? 210 : 330, bed ? 'sawtooth' : 'sine', bed ? 0.04 : 0.08, 0.22, bed ? 150 : 200); tone(t + 0.16, bed ? 300 : 480, 'triangle', 0.05, 0.12, bed ? 420 : 720);
+  if (bed) for (let i = 0; i < 3; i++) noise(t + i * 0.05, 0.03, 'bandpass', rnd(2600, 3600), 6, 0.06, 0.03); }
 // flor tragona: "glup" (se lo traga: golpe sordo que baja) y "¡ptuí!" (lo escupe: chasquido + soplido que sube)
 export function gulp() { if (!ok('gulp', 0.15)) return; const t = ctx.currentTime;
   tone(t, 300, 'sine', 0.3, 0.2, 90); noise(t, 0.12, 'lowpass', 500, 1, 0.35, 0.12); tone(t + 0.12, 140, 'sine', 0.18, 0.15, 70); }
