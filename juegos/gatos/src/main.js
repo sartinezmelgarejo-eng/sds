@@ -390,7 +390,10 @@ async function main() {
     if (m.pulse > 0) m.pulse -= rdt;
     const ps = 1 + Math.max(0, m.pulse) * 0.25 + (m.flash > 0 ? Math.sin(m.flash * 30) * 0.06 : 0);
     badge.scale.set(ps); badgeCat.scale.set(ps * 70 / (badgeCat.texture.width || 1) * 1.15); badgeCat.alpha = full ? 0.35 : 1;
-    if (m.extraT >= 0) { m.extraT += rdt; const u = m.extraT;
+    // durante el ¡ZARPAZO! la cara del gato gigante ocupa la parte de arriba: el letrero espera a que se vaya (no se enciman)
+    const pawHold = m.extraT >= 0 && m.extraT < 0.05 && spell.run?.type === 'paw' && spell.run.face && !spell.run.face.destroyed && spell.run.face.visible;
+    if (pawHold) extraTxt.visible = false;
+    else if (m.extraT >= 0) { extraTxt.visible = true; m.extraT += rdt; const u = m.extraT;
       const sc = Math.min(app.screen.width / 2048, app.screen.height / 1536) * 1.25, uin = Math.min(1, u / 0.35), uout = Math.max(0, (u - 1.5) / 0.35);
       // centrado, pero sin tapar el Destructómetro (arriba a la derecha): si choca, se corre a la izquierda
       const hs = Math.min(app.screen.width / 2048, app.screen.height / 1536) * 1.25, mLeft = app.screen.width - (40 + MW + 30 + 50) * hs;
