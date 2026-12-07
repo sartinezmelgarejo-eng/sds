@@ -394,3 +394,9 @@ export function spinRev(kind = 'fan') { if (!ok('srev', 0.4)) return; const t = 
   if (kind === 'prop') { for (let i = 0; i < 4; i++) noise(t + i * 0.06, 0.05, 'lowpass', 300 + i * 120, 2, 0.16, 0.05); tone(t + 0.2, 55, 'sawtooth', 0.06, 0.5, 140); tone(t + 0.2, 110, 'square', 0.018, 0.45, 280); return; }
   if (kind === 'mill') { noise(t, 0.5, 'bandpass', 500, 0.8, 0.09, 0.45, 1400); tone(t, 180, 'sawtooth', 0.02, 0.3, 140); return; }
   tone(t, 120, 'triangle', 0.05, 0.55, 360); tone(t, 240, 'sine', 0.025, 0.5, 720); noise(t + 0.05, 0.45, 'bandpass', 700, 1.2, 0.08, 0.4, 1800); }
+// cuerda de colgar a la que le apuntas: crujido de soga que se tensa ("crrrk") — fibras que truenan + rechinido grave del gancho;
+// cable de lámpara: zumbido eléctrico corto
+export function ropeCreak(lamp = false, v = 1) { if (!ok('rcrk', lamp ? 0.4 : 0.25)) return; const t = ctx.currentTime;
+  if (lamp) { tone(t, 120, 'sawtooth', 0.03 * v, 0.25, 118); noise(t, 0.2, 'bandpass', 3200, 4, 0.05 * v, 0.18); return; }
+  for (let i = 0; i < 6; i++) noise(t + i * rnd(0.025, 0.05), 0.02, 'bandpass', rnd(900, 1800), 6, 0.14 * v, 0.018);
+  tone(t + 0.04, 165, 'sawtooth', 0.025 * v, 0.32, 128); noise(t + 0.04, 0.32, 'bandpass', 420, 3, 0.05 * v, 0.3, 330); }
