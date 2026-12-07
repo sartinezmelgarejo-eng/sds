@@ -421,3 +421,6 @@ export function icicleFall() { if (!ok('icf', 0.1)) return; const t = ctx.curren
 export function iceBreak() { if (!ok('icb', 0.05)) return; const t = ctx.currentTime;
   noise(t, 0.05, 'highpass', 2000, 0.8, 0.5, 0.05); noise(t, 0.35, 'highpass', 4200, 0.7, 0.32, 0.3);
   for (let i = 0; i < 7; i++) tone(t + i * 0.03 + Math.random() * 0.03, rnd(2600, 6000), 'sine', 0.09, rnd(0.08, 0.25)); tone(t, 160, 'sine', 0.2, 0.12, 70); }
+// globo congelado: el hule rechina y el helio "se encoge" (silbido que baja); al final truena como hielo
+export function balShrink() { if (!ok('bshr', 0.25)) return; const t = ctx.currentTime;
+  tone(t, 620, 'sawtooth', 0.012, 0.7, 260); noise(t, 0.75, 'bandpass', 1800, 4, 0.05, 0.7, 700); for (let i = 0; i < 5; i++) noise(t + 0.1 + i * rnd(0.08, 0.14), 0.02, 'bandpass', rnd(3000, 5000), 6, 0.05, 0.02); }
