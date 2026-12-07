@@ -2172,10 +2172,11 @@ async function main() {
     const tr = new Graphics(), hh = ART.HATS.includes(hats.omi) ? hats.omi : 'none', FT = cached('pawFace.' + hh, () => Object.fromEntries(['angry', 'blink'].map(x => [x, catTex(imgs.omi, CATS.omi.fur, [eyes.omi.eyeL, eyes.omi.eyeR], x, CAT_R * 2.3 * 2 * 3, hh)])));   // con su sombrero puesto
     const face = new Sprite(FT.angry.tex); face.anchor.set(FT.angry.ax, FT.angry.ay); face.visible = false; actors.addChild(tr, arm, face);   // la cara del gato gigante se asoma por arriba, sobre el hombro: el brazo sale de detrás de su cabeza
     spell.run = {type: 'paw', t: 0, balls: [], x0, x1, arm, sh, tr, face, FT, tips: PAW_TIPS.map(() => []), hit: new Set(), nHit: 0, still: 0, said: false, g: null, trA: 1,
-      clean() { for (const o of [arm, sh, tr, face]) if (!o.destroyed) o.destroy(); }};
+      fl: [], ft: new Graphics(), clean() { for (const o of [arm, sh, tr, face, this.ft]) if (!o.destroyed) o.destroy(); }};
+    actors.addChildAt(spell.run.ft, 0);   // la estela va DETRÁS de los ratones y bloques
     pawLog = []; ui.banner('¡ZARPAZO GIGANTE!', 'HECHIZO'); SFX.whoosh(); setTimeout(() => SFX.fanfare(), 120);
     const zk = Math.max(1, Math.min(1.6, (LEVEL_W + 200) / (x1 - x0 + 900))), z = cam.fitZoom * zk;
-    cam.follow({position: {x: (x0 + x1) / 2, y: GROUND - cam.sh / z * 0.4}}, zk);
+    spell.run.camT = {position: {x: (x0 + x1) / 2, y: GROUND - cam.sh / z * 0.4}}; spell.run.camX = (x0 + x1) / 2; cam.follow(spell.run.camT, zk);   // la cámara acompaña tantito el barrido (updatePaw)
     queue.forEach(q => { q.alert = 1.4; });
     return true;
   }
@@ -2212,7 +2213,7 @@ async function main() {
     if (r.t > 0.45 && !r.said) { r.said = true; const ms = dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz);   // todos miran hacia arriba aterrados
       ms.forEach(o => { o.hurt = 0.45; o.aimK = Math.max(o.aimK || 0, 0.6); }); SFX.squeak();
       const o = ms[Math.floor(Math.random() * ms.length)]; if (o) say(o, ['¡¿UN GATO\nGIGANTE?!', '¡NOS VA A\nBARRER!', '¡MAMÁÁÁ!', '¡¿Y ESA\nSOMBRA?!'][Math.floor(Math.random() * 4)], 1.6, 0.9); }
-    pawFace(r);
+    pawFace(r); pawFlStep(r, dt);
     if (r.t >= T.enter && !r.g) { // geometría del péndulo: el hombro arriba de la pantalla, la pata roza el piso en el centro de la fortaleza
       const top = cam.toWorld(0, 0).y, py = Math.min(top - 320, GROUND - 1300), L = GROUND - 120 - py, hw = (r.x1 - r.x0) / 2 + 180;
       const am = Math.asin(Math.min(0.92, hw / L)); r.g = {px: cx, py, L, a0: -am - 0.42, a1: am + 0.5}; r.arm.visible = true; SFX.bigGrowl(); cam.shake(6);
@@ -2220,6 +2221,9 @@ async function main() {
     if (!r.g || r.arm.destroyed) return;
     const [a, L] = pawPose(r), ca = Math.cos(a), sa = Math.sin(a), P = {x: r.g.px + L * sa, y: r.g.py + L * ca};
     r.arm.position.set(P.x, P.y); r.arm.rotation = -a; r.arm.visible = r.t < T.gone;
+    // la cámara acompaña tantito a la pata (18 % del camino, suave) y regresa al centro cuando se retira
+    { const wgt = r.t < T.hold ? 0 : r.t < T.out ? 0.18 : 0.18 * Math.max(0, 1 - (r.t - T.out) / 0.8), goal = r.camX + (P.x - r.camX) * wgt;
+      r.camT.position.x += (goal - r.camT.position.x) * Math.min(1, dt * 6); }
     const sw = r.t >= T.swing && r.t < T.swEnd;
     if (sw && !r.swOn) { r.swOn = true; SFX.clawSwipe(); }
     // squash & stretch: se estira en lo más rápido del barrido
@@ -2251,14 +2255,46 @@ async function main() {
       Sleeping.set(d.body, false); if (d.zz) wakeMouse(d);
       Body.setVelocity(d.body, {x: tx * push * m + d.body.velocity.x * 0.2, y: ty * push * m * 0.6 - (6 + 5 * spd) * m});
       Body.setAngularVelocity(d.body, d.body.angularVelocity + (0.12 + Math.random() * 0.15) * m);
-      const hp = d.max || 10; damage(d, (d.mat === 'mouse' ? 16 : 24) * spd * FRAGILE[d.mat], push);
-      pawLog.push([d.mat, Math.round(p.x), +spd.toFixed(2), d.dead ? 'muere' : Math.round(Math.max(0, d.life) / hp * 100) + '%']);
+      const hp = d.max || 10, dmg = (d.mat === 'mouse' ? 16 : 24) * spd * FRAGILE[d.mat] * (d.frz ? FRZ_K[d.mat] ?? 1 : 1);
+      if (d.mat === 'mouse' && !d.ride && d.life - dmg <= 0 && !d.infl && time >= (d.grace || 0)) pawFling(r, d, tx, ty, m, push);   // AB2 Mighty Eagle: sale volando gritando y revienta al caer
+      else damage(d, (d.mat === 'mouse' ? 16 : 24) * spd * FRAGILE[d.mat], push);
+      pawLog.push([d.mat, Math.round(p.x), +spd.toFixed(2), d.dead ? 'muere' : d.pawFl ? 'vuela' : Math.round(Math.max(0, d.life) / hp * 100) + '%']);
       fx.burst('star', p.x, p.y, 4, 420, {up: 160, size: 0.8, life: 0.5}); { const n0 = fx.parts.length; fx.burst('fur', P.x, P.y, 3, 300, {up: 100, size: 0.9, life: 0.9, drag: 2.2, g: 260});
         for (let j = n0; j < fx.parts.length; j++) fx.parts[j].s.tint = j % 2 ? 0xB59A74 : 0xFFFFFF; }
       SFX.hit(d.mat, 1);
       if (!d.dead && d.mat !== 'mouse') scratch(d, a);
       if (r.nHit === 1) { cam.shake(22); cam.punch(0.05); screenFlash = 0.07; startle(P.x, 1); SFX.slam(); }
     }
+  }
+  // ratón que recibió un zarpazo mortal: NO revienta en su lugar → sale volando dando vueltas, gritando, con estela de velocidad,
+  // y hace ¡puf! al chocar con algo / tocar el piso / salir del nivel (o a los 1.3 s). Así se ve el golpazo (cerdos del Mighty Eagle en AB2).
+  const PAW_YELL = ['¡AAAAH!', '¡AAAYYY!', '¡MI\nQUESOOO!', '¡ME VOOOY!', '¡UIIIII!'];
+  function pawFling(r, d, tx, ty, m, push) {
+    d.life = Math.min(d.life, 0.01); d.pawFl = {t: 0, pts: [], x0: d.body.position.x}; d.grace = time + 2; d.hurt = 2; d.dizzyT = 0; r.fl.push(d);   // inmune: revienta solo cuando pawFlStep lo decide
+    const sx = tx >= 0 ? 1 : -1;   // velocidad acotada: un arco largo que se alcanza a ver (sin tope salía disparado fuera del nivel en 0.1 s)
+    Body.setVelocity(d.body, {x: sx * (15 + 5 * Math.random()), y: -(13 + 5 * Math.random())});
+    Body.setAngularVelocity(d.body, (tx > 0 ? 1 : -1) * (0.35 + Math.random() * 0.2));
+    const nY = r.fl.filter(o => o.pawFl.yell).length;
+    if (nY < 2 && Math.random() < (nY ? 0.6 : 1)) { d.pawFl.yell = 1; say(d, PAW_YELL[Math.floor(Math.random() * PAW_YELL.length)], 1.1, 0.8); SFX.squeak(); }
+  }
+  function pawFlStep(r, dt) {
+    const g = r.ft; if (g.destroyed) return; g.clear();
+    for (const d of r.fl) { const F = d.pawFl; F.t += dt;
+      if (!d.dead) { const p = d.body.position, v = d.body.velocity, sp = Math.hypot(v.x, v.y);
+        F.pts.push({x: p.x, y: p.y}); if (F.pts.length > 14) F.pts.shift();
+        const sp0 = F.sp; F.sp = sp;
+        const land = F.t > 0.3 && (p.y > GROUND - d.h * 0.6 || sp < 3 || sp < (sp0 || 0) * 0.55), out = p.x < BOUNDS.x0 - 60 || p.x > BOUNDS.x1 + 60 || p.y < cam.toWorld(0, 0).y - 400;
+        if (land || out || F.t > 1.3) { F.end = F.t; d.grace = 0; d.hurt = 0; const pp = {x: p.x, y: p.y};
+          fx.burst('star', pp.x, pp.y, 6, 520, {up: 220, size: 0.9, life: 0.6}); damage(d, 999, 30); if (!d.dead) destroyDyn(d);
+          pawLog.push(['puf', Math.round(F.x0), Math.round(pp.x), +F.t.toFixed(2), land ? 'cae' : out ? 'fuera' : 'tiempo']); }
+      } else if (F.end == null) { F.end = F.t; pawLog.push(['puf', Math.round(d.body.position.x), +F.t.toFixed(2), 'choque']); }
+      // estela: banda blanca con contorno oscuro que se adelgaza hacia atrás y se desvanece al reventar
+      let al = F.end == null ? 1 : Math.max(0, 1 - (F.t - F.end) / 0.3);
+      const spK = d.dead ? 1 : Math.min(1, Math.max(0, (Math.hypot(d.body.velocity.x, d.body.velocity.y) - 4) / 10));   // lento = sin estela (si no, se amontona en una mancha)
+      if (al > 0 && spK > 0 && F.pts.length > 2) { const n = F.pts.length - (d.dead ? 0 : 1); const al0 = al; al = al0 * spK;
+        for (const [w, c, aa] of [[d.w * 1.25, 0x1F2240, 0.35], [d.w * 0.95, 0xFFFFFF, 0.9]]) for (let j = 1; j < n; j++) { const u = j / (n - 1);
+          g.moveTo(F.pts[j - 1].x, F.pts[j - 1].y).lineTo(F.pts[j].x, F.pts[j].y).stroke({color: c, width: w * (0.15 + 0.85 * u), alpha: aa * al * u, cap: 'round'}); }
+        if (F.end != null && F.t - F.end > 0.3) F.pts.length = 0; } }
   }
   // tres arañazos en el bloque que aguantó el zarpazo (siguen al cuerpo; se van con él)
   function scratch(d, a) {
