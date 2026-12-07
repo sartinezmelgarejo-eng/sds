@@ -159,14 +159,15 @@ async function main() {
   // Encima van los ojitos brillantes de los ratones (se apagan cuando parpadean, duermen o están mareados).
   const DARK_AMB = [0.16, 0.19, 0.36], darkLightTex = canvasTex(128, 128, k => { const g = k.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.6)'); g.addColorStop(0.75, 'rgba(255,255,255,0.18)'); g.addColorStop(1, 'rgba(255,255,255,0)'); k.fillStyle = g; k.fillRect(0, 0, 128, 128); });
   const mEyeTex = canvasTex(80, 40, k => { [22, 58].forEach(x => { const g = k.createRadialGradient(x, 20, 0, x, 20, 18); g.addColorStop(0, 'rgba(255,255,230,1)'); g.addColorStop(0.28, 'rgba(232,255,120,0.95)'); g.addColorStop(0.55, 'rgba(170,240,60,0.35)'); g.addColorStop(1, 'rgba(120,220,40,0)'); k.fillStyle = g; k.fillRect(x - 18, 2, 36, 36); }); });
-  const dark = {on: false, k: 0, t: 0, rt: null, sp: null, lc: new Container(), lw: new Container(), eyes: new Container(), pool: [], ePool: [], booms: [], n: 0, L: []};
+  const dark = {on: false, k: 0, t: 0, rt: null, sp: null, lc: new Container(), lw: new Container(), eyes: new Container(), pool: [], ePool: [], booms: [], n: 0, L: [], top: new Container()};   // top: números de puntos y globos de diálogo ENCIMA del apagón (legibles)
   dark.lc.addChild(dark.lw);
   function darkInit() {
     if (dark.sp) return; dark.rt = RenderTexture.create({width: Math.max(2, app.screen.width), height: Math.max(2, app.screen.height), resolution: 0.5});
     dark.sp = new Sprite(dark.rt); dark.sp.blendMode = 'multiply'; dark.sp.visible = false; dark.eyes.visible = false;
-    const i = app.stage.getChildIndex(vignette); app.stage.addChildAt(dark.sp, i); app.stage.addChildAt(dark.eyes, i + 1);
+    const i = app.stage.getChildIndex(vignette); app.stage.addChildAt(dark.sp, i); app.stage.addChildAt(dark.eyes, i + 1); app.stage.addChildAt(dark.top, i + 2);
   }
-  function darkReset() { dark.back = 0; dark.on = false; dark.k = 0; dark.t = 0; dark.booms.length = 0; if (dark.sp) { dark.sp.visible = dark.eyes.visible = false; } }
+  function darkTop(on) { const to = on ? dark.top : front; if (fx.top.parent !== to) to.addChild(fx.top); for (const b of bubbles) if (b.c.parent && b.c.parent !== to) to.addChild(b.c); }
+  function darkReset() { darkTop(false); dark.back = 0; dark.on = false; dark.k = 0; dark.t = 0; dark.booms.length = 0; if (dark.sp) { dark.sp.visible = dark.eyes.visible = false; } }
   // se va la luz: parpadeo (prende-apaga) y se queda a oscuras; los ratones se ríen
   function blackout() {
     darkInit(); dark.on = true; dark.t = 0; dark.n++;
@@ -183,10 +184,10 @@ async function main() {
     dark.t += rdt;
     // apagón: parpadea dos veces y se queda a oscuras (0.75 s)
     const t = dark.t; dark.k = t < 0.12 ? 1 : t < 0.2 ? 0.2 : t < 0.32 ? 1 : t < 0.42 ? 0.35 : Math.min(1, 0.7 + (t - 0.42) / 0.33 * 0.3);
-    if (dark.back) { const u = (t - dark.back) / 0.7; dark.k *= u < 0.15 ? 1 : u < 0.25 ? 0.3 : u < 0.4 ? 0.9 : Math.max(0, 1 - (u - 0.4) / 0.6); if (u >= 1) { dark.on = false; dark.sp.visible = dark.eyes.visible = false; return; } }   // ganaste: ¡volvió la luz! (parpadea y se prende)
+    if (dark.back) { const u = (t - dark.back) / 0.7; dark.k *= u < 0.15 ? 1 : u < 0.25 ? 0.3 : u < 0.4 ? 0.9 : Math.max(0, 1 - (u - 0.4) / 0.6); if (u >= 1) { dark.on = false; dark.sp.visible = dark.eyes.visible = false; darkTop(false); return; } }   // ganaste: ¡volvió la luz! (parpadea y se prende)
     const sw = app.screen.width, sh = app.screen.height;
     if (dark.rt.width !== sw || dark.rt.height !== sh) dark.rt.resize(sw, sh, 0.5);
-    dark.sp.visible = dark.eyes.visible = true; dark.lw.scale.copyFrom(world.scale); dark.lw.position.copyFrom(world.position);
+    dark.sp.visible = dark.eyes.visible = true; darkTop(true); dark.top.scale.copyFrom(world.scale); dark.top.position.copyFrom(world.position); dark.lw.scale.copyFrom(world.scale); dark.lw.position.copyFrom(world.position);
     dark.eyes.scale.copyFrom(world.scale); dark.eyes.position.copyFrom(world.position);
     dark.n2 = 0; dark.L.length = 0; const K = dark.k;
     // la veladora junto a la resortera (siempre se ve al gato que vas a lanzar)
@@ -913,7 +914,7 @@ async function main() {
     const pt = new Graphics(); pt.rect(-4, h / 2 - 12, 42, 14).fill(0xFFFFFF);   // parche que abre el contorno donde entra la cola (se mueve con la base)
     // AB2: un ratón dice una cosa a la vez → el globo que traía se encoge rápido y el nuevo sale encima (antes quedaban encimados)
     for (const o of bubbles) if (o.d === d && !o.gone) { o.gone = 1; o.dur = Math.min(o.dur, o.t); o.fo = 0.12; }
-    c.addChild(tl, g, pt, t); front.addChild(c); bubbles.push({c, g, tl, pt, d, t: 0, dur, h, w, sc, side: 1, oy: 0, ext: 0, dx: 0, tx: 0});
+    c.addChild(tl, g, pt, t); (dark.on ? dark.top : front).addChild(c); bubbles.push({c, g, tl, pt, d, t: 0, dur, h, w, sc, side: 1, oy: 0, ext: 0, dx: 0, tx: 0});
   }
   // sombra + cola del globo (en su propio Graphics, detrás del cuerpo). ext = cuánto se alarga la cola hacia abajo
   // cuando el globo subió para no encimarse: así sigue apuntando al ratón y no al globo de abajo.
@@ -970,7 +971,7 @@ async function main() {
       for (let j = 0; j < i; j++) { const o = bubbles[j]; if (o.gone || o.d === b.d) continue; const ow = o.w * o.sc / 2, oh = o.h * o.sc / 2;
         if (Math.abs(bx - o.c.x) < bw + ow + 10) { const top = o.c.y - oh - 14; if (by + bh > top && by - bh < o.c.y + oh) { need = Math.max(need, by + bh - top);
           // el de arriba va DETRÁS del de abajo: su cola larga pasa por debajo del otro globo, no encima del texto
-          const bi = front.getChildIndex(b.c), oi = front.getChildIndex(o.c); if (bi > oi) front.setChildIndex(b.c, oi); } } }
+          const P = b.c.parent; if (P && P === o.c.parent) { const bi = P.getChildIndex(b.c), oi = P.getChildIndex(o.c); if (bi > oi) P.setChildIndex(b.c, oi); } } } }
       const mt = bubMice(b, b.side, b.dx); if (mt) need = Math.max(need, Math.min(by + bh - (mt.top - 14), b.h * b.sc * 1.5));   // y si aun así tapa a otro ratón, sube hasta quedar arriba de su cabeza
       b.oy += (need - b.oy) * Math.min(1, dt * 14); }
     // los puntos flotantes esquivan los globos (fx.stackTexts los trata como números ya acomodados)
