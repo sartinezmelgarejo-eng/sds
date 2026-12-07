@@ -424,3 +424,10 @@ export function iceBreak() { if (!ok('icb', 0.05)) return; const t = ctx.current
 // globo congelado: el hule rechina y el helio "se encoge" (silbido que baja); al final truena como hielo
 export function balShrink() { if (!ok('bshr', 0.25)) return; const t = ctx.currentTime;
   tone(t, 620, 'sawtooth', 0.012, 0.7, 260); noise(t, 0.75, 'bandpass', 1800, 4, 0.05, 0.7, 700); for (let i = 0; i < 5; i++) noise(t + 0.1 + i * rnd(0.08, 0.14), 0.02, 'bandpass', rnd(3000, 5000), 6, 0.05, 0.02); }
+// aro mágico que se congela: el zumbido del remolino se "apaga" bajando (como disco que se frena) + escarcha que cruje
+export function portFreeze() { if (!ok('pfrz', 0.3)) return; const t = ctx.currentTime;
+  tone(t, 784, 'sine', 0.06, 0.7, 140); tone(t, 790, 'sine', 0.05, 0.7, 150); tone(t + 0.05, 1568, 'triangle', 0.025, 0.5, 300);
+  noise(t + 0.1, 0.5, 'highpass', 4800, 0.8, 0.06, 0.45, 7500); for (let i = 0; i < 5; i++) noise(t + 0.15 + i * 0.07 + Math.random() * 0.03, 0.02, 'bandpass', rnd(2600, 4200), 6, 0.07, 0.018); }
+// el aro se descongela: el remolino ARRANCA otra vez (zumbido que sube rápido + campanita)
+export function portThaw() { if (!ok('pthw', 0.3)) return; const t = ctx.currentTime;
+  tone(t + 0.05, 140, 'sine', 0.07, 0.45, 820); tone(t + 0.05, 150, 'sine', 0.05, 0.45, 830); tone(t + 0.3, 1320, 'sine', 0.05, 0.3, 1980); noise(t, 0.35, 'bandpass', 1200, 2.5, 0.08, 0.3, 4800); }
