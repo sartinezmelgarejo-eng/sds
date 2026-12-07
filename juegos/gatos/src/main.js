@@ -2179,6 +2179,7 @@ async function main() {
     queue.forEach(q => { q.alert = 1.4; });
     return true;
   }
+  const spdK = r => Math.sin(Math.max(0, Math.min(1, (r.t - PAW_T.swing) / (PAW_T.swEnd - PAW_T.swing))) * Math.PI) * 0.6 + 0.4;
   const ease3 = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
   function pawPose(r) { // ángulo del péndulo y largo del brazo según la fase
     const T = PAW_T, G = r.g, t = r.t, back = 0.16;
@@ -2230,7 +2231,16 @@ async function main() {
     if (!r.tr.destroyed) { r.tr.clear(); if (r.trA > 0) for (const pts of r.tips) if (pts.length > 1) {
       for (const [w, c, al] of [[110, 0xFFB45A, 0.28], [62, 0x1F2240, 0.25], [40, 0xFFFFFF, 0.95]]) { r.tr.moveTo(pts[0].x, pts[0].y); for (let j = 1; j < pts.length; j++) r.tr.lineTo(pts[j].x, pts[j].y);
         r.tr.stroke({color: c, width: w * (0.5 + 0.5 * r.trA), alpha: al * r.trA, cap: 'round', join: 'round'}); } } }
+    // al terminar el barrido los gatos de la fila brincan de gusto
+    if (r.t > T.swEnd + 0.1 && !r.cheer) { r.cheer = true; queue.forEach((q, i) => { q.alert = Math.max(q.alert || 0, 1); if (!q.hop) q.hop = {t: -0.1 - i * 0.09, dur: 0.5, x0: q.sprite.x, y0: q.sprite.y, x1: q.sprite.x, y1: q.sprite.y, h: 120}; }); }
     if (!sw) return;
+    // la pata raspa el piso: polvo en abanico hacia adelante y atrás (del color del piso) + rayones de tierra
+    const low = P.y + PAW_S * PAW_SC * 0.62;
+    if (low > GROUND - 60 && Math.random() < dt * 40) { const n0 = fx.parts.length;
+      fx.burst('smoke', P.x, GROUND - 16, 2, 700 * spdK(r), {dir: -0.25, spread: 0.5, up: 120, g: -40, drag: 3, life: 0.9, size: 1.3, grow: 1.6});
+      fx.burst('smoke', P.x, GROUND - 16, 1, 380, {dir: Math.PI + 0.25, spread: 0.4, up: 80, g: -40, drag: 3, life: 0.8, size: 1.0, grow: 1.5});
+      for (let j = n0; j < fx.parts.length; j++) { fx.parts[j].s.tint = bgTheme === 'garden' ? 0xD9C7A2 : dustTint(ground) ?? 0xEDE3D3; fx.parts[j].maxA = 0.75; }
+      if (!r.scrape) { r.scrape = true; SFX.thump(0.9); cam.shake(10); } }
     // golpe: cápsula pata → antebrazo; empuja en la dirección del barrido (tangente del péndulo) + un poco hacia arriba
     const B = {x: P.x - sa * PAW_ARM, y: P.y - ca * PAW_ARM}, tx = ca, ty = -sa, spd = 0.45 + 0.55 * v;
     cutRopesNear(P.x, P.y, PAW_R);
