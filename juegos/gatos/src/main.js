@@ -194,11 +194,19 @@ async function main() {
     const fl = 0.92 + 0.05 * Math.sin(time * 13) + 0.03 * Math.sin(time * 31);
     darkLight(SLING.x + 10, GROUND - SLING.h * 0.55, 470 * fl, 0.95);
     // el gato en vuelo lleva su propia luz (como linterna) → ves lo que va a golpear
-    if (flying && !flying.fade && flying.sprite.visible) { const p = flying.body.position; darkLight(p.x, p.y, 380, 0.95, 0xFFF0D8); }
+    // cada gato con SU luz: Mako cálida (con chispitas de mecha), Omi crema que crece al inflarse, Miu azulada que se aviva en el loop y la picada
+    if (flying && !flying.fade && flying.sprite.visible) { const p = flying.body.position, nm = flying.q.name, I = flying.inflate;
+      if (nm === 'omi') darkLight(p.x, p.y, 380 * (I ? 0.55 + 0.45 * I.k : 1), 0.95, 0xFFF2DA);
+      else if (nm === 'miu') { const z = flying.loop || flying.dive ? 1 : 0; darkLight(p.x, p.y, 380 + 140 * z, 0.95, z ? 0xA8CCFF : 0xC8DCFF); }
+      else darkLight(p.x, p.y, 380 * (0.96 + 0.04 * Math.sin(time * 37)), 0.95, 0xFFDCB0); }
     // explosiones, cuetes y cohetes iluminan todo alrededor (se apagan rápido)
     for (let i = dark.booms.length - 1; i >= 0; i--) { const b = dark.booms[i]; b.t += rdt; const u = b.t / b.life; if (u >= 1) { dark.booms.splice(i, 1); continue; }
-      darkLight(b.x, b.y, b.R * (1.2 + 0.8 * Math.min(1, u * 3)), (u < 0.08 ? u / 0.08 : Math.pow(1 - u, 1.5)) * 1.2, 0xFFD090); }
+      darkLight(b.x, b.y, b.R * (1.2 + 0.8 * Math.min(1, u * 3)), (u < 0.08 ? u / 0.08 : Math.pow(1 - u, 1.5)) * 1.2, b.tint); }
     for (const d of dyn) if (d.lit && !d.dead) darkLight(d.body.position.x, d.body.position.y, 240, 0.75, 0xFFB060);
+    // madera que arde (llamitas) y bloques que se calientan con el chile: luz naranja que tiembla
+    for (const d of dyn) { if (d.dead) continue; const p = d.body.position;
+      if (d.burn > 0) darkLight(p.x, p.y - d.h * 0.3, (150 + d.w * 0.6) * (0.9 + 0.1 * Math.sin(time * 29 + p.x)), Math.min(0.8, 0.3 + d.burn * 0.3), 0xFFA050);
+      if (d.heat) { const u = Math.min(1, d.heat.t / HEAT); darkLight(p.x, p.y, (110 + d.w * 0.5) * (0.7 + 0.5 * u) * (0.94 + 0.06 * Math.sin(time * 41)), 0.35 + 0.5 * u, 0xFF7840); } }
     // lámparas del nivel que siguen prendidas
     for (const d of dyn) if (d.lamp && !d.lamp.off && d.lamp.glow) darkLight(d.lamp.glow.x, d.lamp.glow.y, 330, 0.8 * (d.lamp.lit ?? 1), 0xFFD8A0);
     for (let i = dark.n2; i < dark.pool.length; i++) dark.pool[i].visible = false;
@@ -354,7 +362,7 @@ async function main() {
   const dizzyTex = canvasTex(64, 64, k => { k.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 12 : 27; k.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } k.closePath();
     k.lineJoin = 'round'; k.lineWidth = 7; k.strokeStyle = '#2A1F3D'; k.stroke(); k.fillStyle = '#FFE14A'; k.fill(); k.fillStyle = 'rgba(255,255,255,0.7)'; k.beginPath(); k.arc(27, 25, 5, 0, 7); k.fill(); }, 2);
   // la más fuerte manda; P.screen = tinte del resplandor de pantalla (Miu azul-blanco, Omi crema), P.sk = cuánto pesa en pantalla
-  fx.onBoom = (x, y, R, P = {}) => { bloomN++; if (dark.on) dark.booms.push({x, y, R: Math.max(260, R * 2.4), t: 0, life: 0.9}); if (fx.k < 0.8 || P.sk === 0) return; const k = Math.min(1.15, R / 200) * (P.sk ?? 1); if (!bloomP || k >= bloomP.k * (1 - bloomP.t / bloomP.life)) bloomP = {x, y, k, t: 0, life: 0.55 + 0.25 * k, tint: P.screen ?? 0xFFC890}; };
+  fx.onBoom = (x, y, R, P = {}) => { bloomN++; if (dark.on) dark.booms.push({x, y, R: Math.max(260, R * 2.4), t: 0, life: 0.9, tint: P.light ?? P.screen ?? 0xFFD090}); if (fx.k < 0.8 || P.sk === 0) return; const k = Math.min(1.15, R / 200) * (P.sk ?? 1); if (!bloomP || k >= bloomP.k * (1 - bloomP.t / bloomP.life)) bloomP = {x, y, k, t: 0, life: 0.55 + 0.25 * k, tint: P.screen ?? 0xFFC890}; };
   fx.under = new Container(); world.addChildAt(fx.under, world.getChildIndex(actors)); // estelas detrás de los gatos
   let score = 0, shownScore = 0;
   const hud = new Container(); app.stage.addChild(hud);
