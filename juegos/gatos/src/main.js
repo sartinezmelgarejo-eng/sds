@@ -707,9 +707,14 @@ async function main() {
   // plataforma tiembla, la canastilla se columpia nerviosa desde su perno, el perno/las ruedas/la polea echan chispas y rechinan,
   // la noria prende sus foquitos en ALARMA (todos parpadean juntos) y los ratones que van arriba se agarran, sudan y ruegan
   // (¡BÁJENME!); los de abajo voltean hacia arriba. Solo visual: la física y el recorrido NO cambian.
-  const isLift = m => !m.spin && !m.rot && !m.fall && !!(m.whl || m.dx || m.dy);
+  // BALANCÍN MOTORIZADO (m.rot) también: la tabla tiembla y se ladea de más a sacudidas, el engrane del motor se acelera a
+  // jalones, la madera cruje y suelta aserrín (Cocina/Jardín) o el motor de La Guarida echa chispas y humo; los montados ruegan.
+  const isLift = m => !m.spin && !m.fall && !!(m.rot || m.whl || m.dx || m.dy);
   function liftRiders(m) {   // ratones despiertos que van encima de la plataforma (o encima de su carga)
     const B = m.body.bounds;
+    if (m.rot) { const P = m.body.position, c = Math.cos(m.body.angle), s = Math.sin(m.body.angle);   // en el marco de la tabla ladeada
+      return dyn.filter(o => { if (o.mat !== 'mouse' || o.dead || o.zz || o.ride || o.enter) return false; const dx = o.body.position.x - P.x, dy = o.body.position.y - P.y, u = dx * c + dy * s, v = -dx * s + dy * c;
+        return Math.abs(u) < m.w / 2 + 14 && v < 0 && v > -330; }); }
     return dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz && !o.ride && !o.enter && o.body.position.x > B.min.x - 14 && o.body.position.x < B.max.x + 14 && o.body.position.y < B.min.y && B.min.y - o.body.position.y < 330);
   }
   function liftZones(pad) {   // caja de cada plataforma + su carga (lo que está apilado encima, hasta 330 u)
@@ -720,7 +725,7 @@ async function main() {
     return out;
   }
   let liftFearN = 0; const liftFearLog = [];
-  const liftKind = m => m.whl ? 'wheel' : m.hoist ? 'hoist' : 'lift';
+  const liftKind = m => m.whl ? 'wheel' : m.hoist ? 'hoist' : m.rot ? (m.wood ? 'tilt' : 'tiltM') : 'lift';
   function liftFear(m) {
     liftFearN++; m.revT = 0; const kind = liftKind(m); SFX.liftSqueal(kind);
     const on = liftRiders(m), B = m.body.bounds, bp = m.body.position;
@@ -729,7 +734,7 @@ async function main() {
     for (const o of nb) o.shock = {x: bp.x, y: bp.y, t: -0.08 - Math.random() * 0.1, fl: 0, look: 1.1, side: 1};
     liftFearLog.push([kind, on.length ? 'ruega' : nb.length ? 'aguas' : 'sola']);
     const who = on[0] || nb[0]; if (who && time - (sayT.lift ?? -9) > 2.2) { sayT.lift = time;
-      say(who, on[0] ? (m.whl ? ['¡BÁJENME\nDE AQUÍ!', '¡PAREN LA\nRUEDA!', '¡ME\nMAREO!', '¡YA NO ME\nVUELVO A SUBIR!'] : ['¡SÁQUENME\nDE AQUÍ!', '¡PISO\nEQUIVOCADO!', '¡BAJA,\nBAJA!', '¡SE\nATORÓ!'])[liftFearN % 4]
+      say(who, on[0] ? (m.whl ? ['¡BÁJENME\nDE AQUÍ!', '¡PAREN LA\nRUEDA!', '¡ME\nMAREO!', '¡YA NO ME\nVUELVO A SUBIR!'] : m.rot ? ['¡NO ME\nLADEES!', '¡ME\nRESBALO!', '¡DERECHO,\nDERECHO!', '¡QUE SE\nVOLTEA!'] : ['¡SÁQUENME\nDE AQUÍ!', '¡PISO\nEQUIVOCADO!', '¡BAJA,\nBAJA!', '¡SE\nATORÓ!'])[liftFearN % 4]
         : ['¡AGUAS\nARRIBA!', '¡NOS VA A\nCAER!', '¡QUÍTENSE!'][liftFearN % 3], 1.1, 0.72); SFX.squeak(); }
   }
   function liftAim(dt) {
@@ -746,10 +751,20 @@ async function main() {
       if (m.whl) m.sp.rotation += (0.07 * K + 0.12 * kick) * Math.sin(time * 8.5 + m.whl.ph);   // se columpia nerviosa
       for (const w of m.wheels) w.rotation += Math.sin(time * 70) * 0.25 * K;   // las ruedas "patinan" en el riel
       if (m.hoist) m.hoist.pul.rotation += Math.sin(time * 50) * 0.06 * K;
+      if (m.rot) {   // balancín: la tabla se ladea de más a sacudidas (cabeceo nervioso) y el engrane del motor se acelera a jalones
+        m.sp.rotation += (0.035 * K + 0.07 * kick) * Math.sin(time * 13 + Math.sin(time * 5.3) * 2);
+        m.gearX = (m.gearX || 0) + dt * (2 + 9 * K + 14 * kick); m.gear.rotation += dt * (2 + 9 * K); m.gear.position.x = m.x0 + Math.sin(time * 57) * 1.4 * K; }
       if (K > 0.35) for (const o of liftRiders(m)) { o.hurt = Math.max(o.hurt || 0, 0.18); if (Math.random() < dt * 0.9) aimSweat(o); }
       if (K < 0.3 || Math.random() > dt * 10 * K * (fx.k ?? 1)) continue;
       // chispas: del perno (noria), de las ruedas (elevador/carrito) o de la polea (montacargas)
       let sx = P.x, sy = P.y;
+      if (m.rot) {   // balancín: aserrín y crujidos del eje de madera / chispas y humo del motor de fierro (La Guarida)
+        const e = (Math.random() < 0.5 ? -1 : 1) * m.w * (0.2 + Math.random() * 0.25), c = Math.cos(m.body.angle), s = Math.sin(m.body.angle);
+        if (m.wood) { if (Math.random() < 0.55) fx.burst('box', P.x + (Math.random() - 0.5) * 20, P.y + 10, 1, 90, {up: 30, g: 700, drag: 1.4, life: 0.7, size: 0.14 * Math.min(zf, 2), tint: 0xD8B07A});
+          else fx.burst('smoke', P.x + e * c, P.y + e * s + m.h * 0.5, 1, 30, {up: 8, g: 60, drag: 2, life: 0.6, size: 0.15 * zf, grow: 1.4, tint: 0xD8C8A8}); }
+        else if (Math.random() < 0.7) fx.burst('star', P.x, P.y, 1, 230, {dir: -Math.PI / 2 + (Math.random() - 0.5) * 2.2, spread: 0.4, up: 60, g: 900, drag: 1, life: 0.5, size: 0.3 * zf, tint: 0xFFB040});
+        else fx.burst('smoke', m.x0 + 30, m.y0 + 57, 1, 90 * Math.min(zf, 2), {dir: 0.3, spread: 0.6, up: 20, g: -30, drag: 2, life: 0.6, size: 0.2 * zf, grow: 1.4, tint: 0x7A7068});
+        if (Math.random() < 0.1) SFX.liftSqueal(liftKind(m), 0.35); continue; }
       if (m.hoist) { sx = m.hoist.ix; sy = m.hoist.PY; }
       else if (!m.whl && m.wheels.length) { const q = fxWorld(m.wheels[Math.random() * m.wheels.length | 0].toGlobal({x: 0, y: 0})); sx = q.x; sy = q.y; }
       if (Math.random() < 0.75) fx.burst('star', sx + (Math.random() - 0.5) * 16, sy, 1, 230, {dir: -Math.PI / 2 + (Math.random() - 0.5) * 2.2, spread: 0.4, up: 60, g: 900, drag: 1, life: 0.5, size: 0.3 * zf, tint: 0xFFB040});
@@ -2860,7 +2875,7 @@ async function main() {
       m.sp.addChild(steelDeck(b));
     }
     gear.position.set(b.x, cy);
-    actors.addChildAt(g, 0); actors.addChildAt(gear, 1); roomSp.push(g, gear); m.gear = gear;
+    actors.addChildAt(g, 0); actors.addChildAt(gear, 1); roomSp.push(g, gear); m.gear = gear; m.wood = wood;
     // perno del eje encima de la repisa
     m.sp.addChild(new Graphics().circle(0, 0, 15).fill(wood ? 0x6B4A2A : 0x8A8078).stroke({color: 0x0C0A08, width: 5}).moveTo(-8, 0).lineTo(8, 0).stroke({color: 0x0C0A08, width: 3}).circle(-4, -5, 3).fill({color: 0xFFFFFF, alpha: 0.4}));
   }
@@ -3794,7 +3809,7 @@ async function main() {
     acc += dt * 1000;
     while (acc >= STEP_MS) { if (movers.length) moveMovers(STEP_MS); Engine.update(engine, STEP_MS); portalStep(); flowerStep(); acc -= STEP_MS; }
     animBumpers(dt); animPortals(dt); animFlowers(dt);
-    for (const m of movers) { const q = m.body.position; if (m.px != null) for (const w of m.wheels) w.rotation += (q.x - m.px + (q.y - m.py) * (w.dir || 1)) / 15; m.px = q.x; m.py = q.y; m.sp.position.set(q.x, q.y); if (m.jolt > 0) { m.jolt = Math.max(0, m.jolt - dt * 2.5); m.sp.position.y += Math.sin(time * 55) * m.jolt * 8; m.sp.position.x += Math.sin(time * 41) * m.jolt * 3; } if (m.hoist) drawHoist(m); if (m.rot) { m.sp.rotation = m.body.angle; m.gear.rotation = m.body.angle * 4; } if (m.spin || m.fall) m.sp.rotation = m.body.angle;
+    for (const m of movers) { const q = m.body.position; if (m.px != null) for (const w of m.wheels) w.rotation += (q.x - m.px + (q.y - m.py) * (w.dir || 1)) / 15; m.px = q.x; m.py = q.y; m.sp.position.set(q.x, q.y); if (m.jolt > 0) { m.jolt = Math.max(0, m.jolt - dt * 2.5); m.sp.position.y += Math.sin(time * 55) * m.jolt * 8; m.sp.position.x += Math.sin(time * 41) * m.jolt * 3; } if (m.hoist) drawHoist(m); if (m.rot) { m.sp.rotation = m.body.angle; m.gear.rotation = m.body.angle * 4 + (m.gearX || 0); } if (m.spin || m.fall) m.sp.rotation = m.body.angle;
       // canastillas/tazas de noria: se columpian un poquito desde su perno (solo visual; más fuerte tras un golpe)
       if (m.whl) { const D = m.whl.drop; if (m.fall) { if (m.sp.pivot.y) { m.sp.pivot.set(0, 0); } }
         else { m.sp.pivot.set(0, -D); m.sp.position.y -= D; m.sw = Math.max((m.sw || 0) - dt * 0.6, m.jolt || 0); m.sp.rotation = (0.035 + m.sw * 0.2) * Math.sin(time * (2.1 + m.sw * 2) + m.whl.ph * 1.7); } } if (m.wc) { m.wc.rotation = m.wa0 + m.whl.om * m.t; m.lights.forEach((l, j) => l.alpha = 0.55 + 0.45 * ((Math.floor(time * 3) + j) % 3 === 0)); } }

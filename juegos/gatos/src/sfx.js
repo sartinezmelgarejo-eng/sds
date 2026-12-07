@@ -405,5 +405,7 @@ export function ropeCreak(lamp = false, v = 1) { if (!ok('rcrk', lamp ? 0.4 : 0.
 export function liftSqueal(kind = 'lift', v = 1) { if (!ok('lsq', 0.35)) return; const t = ctx.currentTime;
   if (kind === 'wheel') { tone(t, 1250, 'square', 0.016 * v, 0.18, 1650); tone(t + 0.2, 1600, 'square', 0.014 * v, 0.2, 1200); noise(t, 0.38, 'bandpass', 2600, 8, 0.035 * v, 0.35);
     for (let i = 0; i < 4; i++) tone(t + 0.42 + i * 0.12, 1760, 'triangle', 0.05 * v, 0.1); return; }
+  if (kind === 'tilt') { for (let i = 0; i < 3; i++) tone(t + i * 0.11, rnd(95, 130), 'sawtooth', 0.035 * v, 0.14, rnd(70, 90)); noise(t, 0.3, 'bandpass', 700, 5, 0.06 * v, 0.28, 500); return; }   // madera que cruje
+  if (kind === 'tiltM') { tone(t, 180, 'sawtooth', 0.025 * v, 0.45, 520); tone(t, 90, 'square', 0.02 * v, 0.45, 260); noise(t + 0.05, 0.2, 'bandpass', 3400, 8, 0.04 * v, 0.18); return; }   // motor que se acelera
   if (kind === 'hoist') { for (let i = 0; i < 8; i++) noise(t + i * rnd(0.03, 0.05), 0.03, 'bandpass', rnd(2500, 4200), 7, 0.09 * v, 0.025); tone(t, 90, 'sawtooth', 0.03 * v, 0.4, 70); return; }
   tone(t, 2100, 'sawtooth', 0.01 * v, 0.35, 1700); noise(t, 0.35, 'bandpass', 3000, 10, 0.05 * v, 0.32, 2400); noise(t + 0.02, 0.05, 'lowpass', 400, 1, 0.12 * v, 0.04); }
