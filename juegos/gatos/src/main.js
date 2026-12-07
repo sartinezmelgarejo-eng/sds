@@ -2169,8 +2169,8 @@ async function main() {
     const xs = live.map(d => d.body.position.x), x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60;
     const arm = new Sprite(pawTex); arm.anchor.set(190 / 420, (2400 - 150) / 2400); arm.scale.set(PAW_SC); arm.visible = false;
     const sh = new Sprite(pawShTex); sh.anchor.set(0.5); sh.alpha = 0; lvlBehind.addChild(sh);
-    const tr = new Graphics(), FT = cached('pawFace', () => Object.fromEntries(['angry', 'blink'].map(x => [x, catTex(imgs.omi, CATS.omi.fur, [eyes.omi.eyeL, eyes.omi.eyeR], x, CAT_R * 2.3 * 2 * 3, 'none')])));
-    const face = new Sprite(FT.angry.tex); face.anchor.set(FT.angry.ax, FT.angry.ay); face.visible = false; actors.addChild(face, tr, arm);   // la cara del gato gigante se asoma por arriba (detrás del brazo)
+    const tr = new Graphics(), hh = ART.HATS.includes(hats.omi) ? hats.omi : 'none', FT = cached('pawFace.' + hh, () => Object.fromEntries(['angry', 'blink'].map(x => [x, catTex(imgs.omi, CATS.omi.fur, [eyes.omi.eyeL, eyes.omi.eyeR], x, CAT_R * 2.3 * 2 * 3, hh)])));   // con su sombrero puesto
+    const face = new Sprite(FT.angry.tex); face.anchor.set(FT.angry.ax, FT.angry.ay); face.visible = false; actors.addChild(tr, arm, face);   // la cara del gato gigante se asoma por arriba, sobre el hombro: el brazo sale de detrás de su cabeza
     spell.run = {type: 'paw', t: 0, balls: [], x0, x1, arm, sh, tr, face, FT, tips: PAW_TIPS.map(() => []), hit: new Set(), nHit: 0, still: 0, said: false, g: null, trA: 1,
       clean() { for (const o of [arm, sh, tr, face]) if (!o.destroyed) o.destroy(); }};
     pawLog = []; ui.banner('¡ZARPAZO GIGANTE!', 'HECHIZO'); SFX.whoosh(); setTimeout(() => SFX.fanfare(), 120);
@@ -2196,7 +2196,7 @@ async function main() {
     const k = Math.max(0, eb - kOut * kOut * 1.4); F.visible = k > 0.01;
     if (!F.visible) return;
     const S = app.screen.height * 0.46, z = cam.zoom, sw = (r.t - T.swing) / (T.swEnd - T.swing);
-    const sx = app.screen.width * 0.3, sy = -S * 0.6 + k * S * 0.92 + Math.sin(r.t * 3) * S * 0.01, q = cam.toWorld(sx, sy);
+    const sx = Math.max(0.26, Math.min(0.6, toScreen(r.g ? r.g.px : (r.x0 + r.x1) / 2, 0).x / app.screen.width)) * app.screen.width, sy = -S * 0.6 + k * S * 0.92 + Math.sin(r.t * 3) * S * 0.01, q = cam.toWorld(sx, sy);
     F.position.set(q.x, q.y); F.scale.set(S / z / F.texture.height * 1.25);
     // se ladea curioso; en la anticipación se encoge (aprieta), en el barrido sigue la pata con la cabeza
     F.rotation = 0.2 + (r.t > T.hold && r.t < T.swing ? -0.1 * Math.sin((r.t - T.hold) / (T.swing - T.hold) * Math.PI / 2) : 0) + (sw > 0 && sw < 1.6 ? -0.1 + 0.28 * Math.min(1, sw) : 0);
