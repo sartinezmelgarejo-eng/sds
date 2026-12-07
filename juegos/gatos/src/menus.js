@@ -162,9 +162,9 @@ export class Menus {
     const st = this.item(new Sprite(this.T.starBig), W - 330, 110, 2.4); st.anchor.set(0.5);
     const stt = this.item(txt(`${tStars}/${lv.length * 3}`, 64, '#FFFFFF'), W - 175, 116, 2.45); stt.anchor.set(0.5);
     // inventario de hechizos (AB2 lo muestra en el mapa): pastilla oscura bajo las estrellas, una fila en el orden de las cartas
-    const SP = [['yarnTex', 'getYarn', 0.42, 0.15, '#E2CCFF'], ['balloonTex', 'getBalloon', 0.4, -0.12, '#FFC8DC'], ['chiliTex', 'getChili', 0.4, 0.1, '#FFC9A8'], ['blizTex', 'getIce', 0.42, -0.08, '#CDEFFF']]
+    const SP = [['yarnTex', 'getYarn', 0.42, 0.15, '#E2CCFF'], ['balloonTex', 'getBalloon', 0.4, -0.12, '#FFC8DC'], ['chiliTex', 'getChili', 0.4, 0.1, '#FFC9A8'], ['blizTex', 'getIce', 0.42, -0.08, '#CDEFFF'], ['pawTex', 'getPaw', 0.4, 0.12, '#FFE2B8']]
       .filter(a => this.o[a[0]] && this.o[a[1]]);
-    if (SP.length) { const ST = SP.length > 3 ? 146 : 172, PW = SP.length * ST + 24, pcx = W - 60 - PW / 2, py = 262;
+    if (SP.length) { const ST = SP.length > 4 ? 122 : SP.length > 3 ? 146 : 172, PW = SP.length * ST + 24, pcx = W - (SP.length > 4 ? 36 : 60) - PW / 2, py = 262;
       const pill = new Graphics().roundRect(-PW / 2, -54, PW, 108, 54).fill({color: 0x14163A, alpha: 0.55}).stroke({color: 0xFFFFFF, width: 4, alpha: 0.18});
       this.item(pill, pcx, py, 2.48);
       SP.forEach(([tk, gk, sc, rot, col], i) => { const cx = pcx - PW / 2 + 12 + ST / 2 + i * ST;

@@ -966,7 +966,7 @@ async function main() {
     if (d.life <= 0) { if (d.mat === 'rocket') igniteRocket(d); else destroyDyn(d); }
   }
   function destroyDyn(d) {
-    d.dead = true; const p = d.body.position; if (d.frz && !d.frz.g.destroyed) { d.frz.g.destroy(); fx.burst('ice', p.x, p.y, 5, 380, {up: 200, size: 0.6, life: 0.8}); } if (d.dz) { d.dz.forEach(st => st.destroy()); d.dz = null; } if (d.zs) { d.zs.forEach(z => z.s.destroy()); d.zs = null; }
+    d.dead = true; const p = d.body.position; if (d.frz && !d.frz.g.destroyed) { d.frz.g.destroy(); fx.burst('ice', p.x, p.y, 5, 380, {up: 200, size: 0.6, life: 0.8}); } if (d.dz) { d.dz.forEach(st => st.destroy()); d.dz = null; } if (d.zs) { d.zs.forEach(z => z.s.destroy()); d.zs = null; } if (d.scr && !d.scr.destroyed) { d.scr.destroy(); d.scr = null; }
     Composite.remove(engine.world, d.body); d.sprite.destroy(); d.shadow.destroy();
     dyn.splice(dyn.indexOf(d), 1);
     dyn.forEach(o => Sleeping.set(o.body, false)); // lo que estaba encima debe caer
@@ -1862,6 +1862,7 @@ async function main() {
     if (r.type === 'balloon') return updateBalloon(r, dt);
     if (r.type === 'chili') return updateChili(r, dt);
     if (r.type === 'ice') return updateIce(r, dt);
+    if (r.type === 'paw') { updatePaw(r, dt); if (r.t > PAW_T.gone) { const busy = restless(); r.still = busy ? 0 : r.still + dt; } if ((r.t > PAW_T.gone && r.still > 0.8) || r.t > PAW_T.gone + 5) endSpell(); return; }
     if (r.t > 1.5 && !r.banOff) { r.banOff = true; ui.hideBanner(); }
     if (r.n < YARN_N && r.t >= r.next) { dropYarn(r); r.next = r.t + 0.07 + Math.random() * 0.08; }
     for (let i = r.balls.length - 1; i >= 0; i--) { const o = r.balls[i], b = o.body; o.age += dt;
@@ -1876,7 +1877,7 @@ async function main() {
     if (r.n >= YARN_N && !r.balls.length) { const busy = restless(); r.still = busy ? 0 : r.still + dt; }
     if ((r.n >= YARN_N && !r.balls.length && r.still > 0.8) || r.t > 11) endSpell();
   }
-  function clearSpell() { const r = spell.run; if (!r) return; if (r.type === 'chili') for (const H of r.hots) { if (!H.done) H.sp.destroy(); const d = H.d; if (d.heat) { if (!d.heat.gl.destroyed) d.heat.gl.destroy(); if (!d.dead) { d.sprite.scale.set(d.heat.sx, d.heat.sy); d.sprite.tint = 0xFFFFFF; } } d.heat = null; } if (r.type === 'balloon') for (const d of r.mice) if (d.infl && !d.dead) { Body.scale(d.body, 1 / d.infl.bs, 1 / d.infl.bs); d.infl = null; d.body.sleepThreshold = 60; d.sprite.tint = 0xFFFFFF; } for (const o of r.balls) { if (!o.fade) Composite.remove(engine.world, o.body); o.sp.destroy(); } spell.run = null; }
+  function clearSpell() { const r = spell.run; if (!r) return; r.clean?.(); if (r.type === 'chili') for (const H of r.hots) { if (!H.done) H.sp.destroy(); const d = H.d; if (d.heat) { if (!d.heat.gl.destroyed) d.heat.gl.destroy(); if (!d.dead) { d.sprite.scale.set(d.heat.sx, d.heat.sy); d.sprite.tint = 0xFFFFFF; } } d.heat = null; } if (r.type === 'balloon') for (const d of r.mice) if (d.infl && !d.dead) { Body.scale(d.body, 1 / d.infl.bs, 1 / d.infl.bs); d.infl = null; d.body.sleepThreshold = 60; d.sprite.tint = 0xFFFFFF; } for (const o of r.balls) { if (!o.fade) Composite.remove(engine.world, o.body); o.sp.destroy(); } spell.run = null; }
   function endSpell() {
     clearSpell(); cam.release();
     if (dyn.some(d => d.mat === 'mouse' || d.mat === 'robot')) { state = 'ready'; return; }
@@ -2078,6 +2079,167 @@ async function main() {
       const Q = r.bal; if (!Q.wob) { Q.wob = 0.5; SFX.stretch(0.15); }                                      // se zangolotea con el aire caliente
       if (Math.random() < dt * 5 * u * (1 - dd / R + 0.3)) cutRope(r, 'pop');
     }
+  }
+  // ---------- HECHIZO 5 (AB2: Mighty Eagle) — ¡ZARPAZO GIGANTE! ----------
+  // Un gato GIGANTE (atigrado con calcetín blanco, como Omi) asoma la pata desde arriba de la pantalla: su sombra oscurece la fortaleza,
+  // los ratones miran hacia arriba aterrados, la pata baja, se echa para atrás (anticipación) y barre la fortaleza de izquierda a derecha
+  // como un péndulo con las garras de fuera (4 estelas de garra). Lo que toca sale volando en la dirección del zarpazo (ratones casi
+  // siempre mueren; cartón/frascos se rompen; las latas salen volando) y los bloques que aguantan quedan RAYADOS (3 arañazos).
+  // Corta cuerdas y revienta globos al pasar. Es el más fuerte → inventario empieza en 1 y el premio de 3 estrellas casi no lo da.
+  // Mismas reglas (1 hechizo por nivel, no en el jefe, no gasta gato). localStorage['gatos.paw'], ?paw=n.
+  const PAW_ID = SPELL_ID + 4, PAW_S = 150, PAW_SC = 2.0, PAW_R = 300, PAW_ARM = 600;
+  const PAW_T = {enter: 0.85, hold: 1.5, swing: 1.68, swEnd: 2.2, out: 2.6, gone: 3.2};
+  CARD_COL.paw = ['#FFE2B8', '#B8661E'];
+  // dedos (centro, en unidades de s respecto al centro de la pata) y garras: base dentro del dedo, punta curva hacia adelante y abajo
+  const PAW_TOES = [[0.5, -0.4], [0.76, -0.08], [0.74, 0.28], [0.48, 0.56]];
+  const PAW_TIPS = PAW_TOES.map(([x, y]) => { const dx = x - 0.02, dy = y - 0.08, l = Math.hypot(dx, dy); return [x + dx / l * 0.68, y + dy / l * 0.68 + 0.16]; });
+  // pata de gato gigante vista de lado: brazo atigrado peludo que sube, calcetín blanco, mano con 4 dedos hacia +x, garras curvas y cojincitos rosas
+  function drawPaw(k, x, y, s, armLen) {
+    let sd = 7; const rnd = () => ((sd = (sd * 9301 + 49297) % 233280) / 233280);
+    const lw = Math.max(4, s * 0.075); k.save(); k.translate(x, y); k.lineJoin = 'round'; k.lineCap = 'round';
+    // brazo con orillas de pelo (mechones irregulares que apuntan hacia abajo)
+    const xl = -0.74 * s, xr = 0.46 * s, y0 = -0.15 * s, y1 = -armLen, wid = yy => (y0 - yy) * 0.035;
+    const edgeR = [], edgeL = [];
+    for (let yy = y0; yy > y1; ) { const st = (0.16 + rnd() * 0.16) * s; edgeR.push([xr + wid(yy), yy, (0.03 + rnd() * 0.06) * s, st]); yy -= st; }
+    for (let yy = y0; yy > y1; ) { const st = (0.16 + rnd() * 0.16) * s; edgeL.push([xl - wid(yy), yy, (0.03 + rnd() * 0.06) * s, st]); yy -= st; }
+    const arm = () => { k.beginPath(); k.moveTo(xr, y0);
+      for (const [ex, ey, a, st] of edgeR) { k.lineTo(ex + a, ey - st * 0.15); k.lineTo(ex - a * 0.2, ey - st); }
+      k.lineTo(xr + wid(y1), y1); k.lineTo(xl - wid(y1), y1);
+      for (let i = edgeL.length - 1; i >= 0; i--) { const [ex, ey, a, st] = edgeL[i]; k.lineTo(ex + a * 0.2, ey - st); k.lineTo(ex - a, ey - st * 0.15); }
+      k.closePath(); };
+    arm(); k.fillStyle = ART.lin(k, xl - s * 0.3, 0, xr + s * 0.3, 0, [[0, '#6B5843'], [0.4, '#A89273'], [0.72, '#C4AD8C'], [1, '#7E6A52']]); k.fill();
+    k.save(); arm(); k.clip();
+    // rayas atigradas: irregulares, curvas (el brazo es redondo), adelgazan en las puntas y no siempre cruzan todo el brazo
+    for (let yy = -0.95 * s, i = 0; yy > y1; yy -= (0.34 + rnd() * 0.2) * s, i++) {
+      const w = wid(yy), A = xl - w - 0.05 * s, Bx = xr + w + 0.05 * s, full = rnd() < 0.6, fromL = i % 2 === 0;
+      const a = full || fromL ? A : A + (Bx - A) * (0.25 + rnd() * 0.2), b = full || !fromL ? Bx : Bx - (Bx - A) * (0.25 + rnd() * 0.2);
+      const th = (0.13 + rnd() * 0.12) * s, bow = 0.12 * s, m = (a + b) / 2 + (rnd() - 0.5) * 0.2 * s;
+      k.beginPath(); k.moveTo(a, yy); k.quadraticCurveTo(m, yy + bow + th, b, yy + (rnd() - 0.5) * 0.08 * s); k.quadraticCurveTo(m, yy + bow - th, a, yy); k.closePath();
+      k.fillStyle = 'rgba(62,46,31,0.8)'; k.fill();
+      if (rnd() < 0.5) { const fx2 = a + (b - a) * (0.2 + rnd() * 0.6); k.beginPath(); k.ellipse(fx2, yy - 0.2 * s, 0.05 * s, 0.025 * s, 0, 0, 7); k.fill(); } }   // manchitas sueltas
+    k.strokeStyle = 'rgba(255,244,222,0.22)'; k.lineWidth = 0.022 * s;                                           // pelitos claros
+    for (let yy = y0 - 0.3 * s; yy > y1; yy -= 0.16 * s) { const xx = xl + (xr - xl) * (0.15 + rnd() * 0.75); k.beginPath(); k.moveTo(xx, yy); k.lineTo(xx + 0.02 * s, yy + 0.14 * s); k.stroke(); }
+    k.strokeStyle = 'rgba(255,240,215,0.3)'; k.lineWidth = s * 0.07; k.beginPath(); k.moveTo(xr - 0.16 * s, y0 - 0.4 * s); k.lineTo(xr - 0.16 * s + (y0 - y1) * 0.025, y1); k.stroke(); // brillo del pelo
+    // calcetín blanco con orilla de mechones
+    k.beginPath(); k.moveTo(xl - 0.2 * s, -1.15 * s); for (let i = 0; i <= 9; i++) { const u = i / 9; k.lineTo(xl - 0.2 * s + u * (xr - xl + 0.4 * s), -1.15 * s + (i % 2 ? 0.17 + rnd() * 0.06 : -0.04) * s); }
+    k.lineTo(xr + 0.3 * s, 0); k.lineTo(xl - 0.3 * s, 0); k.closePath(); k.fillStyle = ART.lin(k, xl, 0, xr, 0, [[0, '#D6D1C8'], [0.5, '#FFFFFF'], [1, '#E6E1D8']]); k.fill();
+    k.restore(); arm(); k.lineWidth = lw; k.strokeStyle = '#1F2240'; k.stroke();
+    // mano: mitón + dedos (contorno de toda la unión primero, luego relleno encima)
+    const shapes = [() => k.ellipse(-0.04 * s, 0.06 * s, 0.74 * s, 0.56 * s, 0.1, 0, Math.PI * 2), ...PAW_TOES.map(([tx, ty]) => () => k.arc(tx * s, ty * s, 0.26 * s, 0, Math.PI * 2))];
+    for (const f of shapes) { k.beginPath(); f(); k.lineWidth = lw * 2; k.strokeStyle = '#1F2240'; k.stroke(); }
+    for (const f of shapes) { k.beginPath(); f(); k.fillStyle = ART.rad(k, 0, -0.25 * s, 0.1 * s, 1.05 * s, [[0, '#FFFFFF'], [0.7, '#F1ECE4'], [1, '#CFC8BC']]); k.fill(); }
+    k.strokeStyle = '#1F2240'; k.lineWidth = lw * 0.75;                                                    // surcos entre dedos
+    for (let i = 0; i < 3; i++) { const [ax, ay] = PAW_TOES[i], [bx, by] = PAW_TOES[i + 1], mx = (ax + bx) / 2, my = (ay + by) / 2, dx = mx - 0.02, dy = my - 0.08, l = Math.hypot(dx, dy);
+      k.beginPath(); k.moveTo((mx + dx / l * 0.1) * s, (my + dy / l * 0.1) * s); k.lineTo((mx - dx / l * 0.16) * s, (my - dy / l * 0.16) * s); k.stroke(); }
+    // cojincitos rosas asomando por abajo (dedos de abajo + cojín grande)
+    for (const [bx, by, rx, ry, a] of [[0.5, 0.72, 0.13, 0.08, 0.5], [0.8, 0.44, 0.12, 0.075, 1.1], [0.02, 0.52, 0.3, 0.11, 0.08]]) {
+      k.beginPath(); k.ellipse(bx * s, by * s, rx * s, ry * s, a, 0, Math.PI * 2); k.fillStyle = '#F49AAE'; k.fill(); k.lineWidth = lw * 0.55; k.strokeStyle = '#B5586E'; k.stroke(); }
+    k.fillStyle = 'rgba(255,255,255,0.8)'; k.beginPath(); k.ellipse(-0.22 * s, -0.22 * s, 0.28 * s, 0.11 * s, -0.25, 0, Math.PI * 2); k.fill(); // brillo
+    // garras ENCIMA: ganchos largos color marfil que salen del frente de cada dedo y se curvan hacia abajo
+    PAW_TOES.forEach(([tx, ty], i) => { const [cx, cy] = PAW_TIPS[i], dx = tx - 0.02, dy = ty - 0.08, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, px = -uy, py = ux;
+      const bx = (tx + ux * 0.1) * s, by = (ty + uy * 0.1) * s, w = 0.1 * s, mx = (tx + ux * 0.46) * s, my = (ty + uy * 0.46) * s;
+      const sh = () => { k.beginPath(); k.moveTo(bx + px * w, by + py * w); k.quadraticCurveTo(mx + px * w * 0.9, my + py * w * 0.9 - 0.04 * s, cx * s, cy * s);
+        k.quadraticCurveTo(mx - px * w * 0.3, my - py * w * 0.3 + 0.02 * s, bx - px * w, by - py * w); k.closePath(); };
+      sh(); k.lineWidth = lw * 1.5; k.strokeStyle = '#1F2240'; k.stroke();
+      sh(); k.fillStyle = ART.lin(k, bx, by, cx * s, cy * s, [[0, '#D9CDB4'], [0.5, '#F6F0E2'], [1, '#FFFFFF']]); k.fill();
+      k.strokeStyle = 'rgba(255,255,255,0.9)'; k.lineWidth = lw * 0.45; k.beginPath(); k.moveTo(bx + px * w * 0.4, by + py * w * 0.4); k.quadraticCurveTo(mx + px * w * 0.35, my + py * w * 0.35 - 0.03 * s, (cx * 0.7 + mx / s * 0.3) * s, (cy * 0.7 + my / s * 0.3) * s); k.stroke(); });
+    k.restore();
+  }
+  const pawCardTex = canvasTex(180, 170, k => {
+    k.lineCap = 'round'; for (let i = 0; i < 3; i++) { k.strokeStyle = '#1F2240'; k.lineWidth = 11; k.beginPath(); k.moveTo(18 + i * 16, 150 - i * 6); k.quadraticCurveTo(60 + i * 18, 110 - i * 10, 150 + i * 6, 120 - i * 34); k.stroke();
+      k.strokeStyle = '#FFFFFF'; k.lineWidth = 5; k.stroke(); }                                                // tres arañazos detrás
+    k.save(); k.translate(78, 98); k.rotate(-0.5); drawPaw(k, 0, 0, 50, 120); k.restore(); }, 2);
+  let pawTex = null, pawShTex = null;
+  const pawTexes = () => { pawTex = pawTex || canvasTex(420, 2400, k => drawPaw(k, 190, 2400 - 150, PAW_S, 2400 - 160)); // brazo largo: siempre sale de arriba de la pantalla
+    pawShTex = pawShTex || canvasTex(256, 64, k => { k.fillStyle = ART.rad(k, 128, 32, 4, 128, [[0, 'rgba(20,14,30,0.9)'], [0.6, 'rgba(20,14,30,0.45)'], [1, 'rgba(20,14,30,0)']]); k.save(); k.scale(1, 0.25); k.translate(0, 96); k.fillRect(0, -128, 256, 256); k.restore(); }); };
+  let pawInv = 1; try { const v = localStorage.getItem('gatos.paw'); if (v != null) pawInv = +v; } catch (e) {}
+  { const q = new URLSearchParams(location.search); if (q.has('paw')) pawInv = +q.get('paw'); }
+  const savePaw = () => { try { localStorage.setItem('gatos.paw', String(pawInv)); } catch (e) {} };
+  const pawAvail = () => spellOk() && pawInv > 0;
+  const makePawCard = () => Object.assign(spellCard('paw', pawCardTex, 0.5, [[pawCardTex, 0.24], [pawCardTex, 0.24]], 'ZARPAZO', pawInv, castPaw), {qid: PAW_ID, kind: 'paw'});
+  SPELLS.push({id: PAW_ID, avail: pawAvail, make: makePawCard});
+  let pawLog = [];
+  function castPaw() {
+    if (state !== 'ready' || !pawAvail() || !onSling || onSling.hop || sling.aiming || ui.cardOpen || cam.mode === 'flyover') return false;
+    const live = dyn.filter(d => !d.dead && !d.enter && !d.patrol); if (!live.length) return false;
+    if (sling.held) { sling.held = false; sling.pull = {x: 0, y: 0}; sling.pv = {x: 0, y: 0}; }
+    spell.used = true; spell.kind = 'paw'; pawInv--; savePaw(); tutDone = true; state = 'spell'; roomShots += 3; pawTexes();
+    const xs = live.map(d => d.body.position.x), x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 60;
+    const arm = new Sprite(pawTex); arm.anchor.set(190 / 420, (2400 - 150) / 2400); arm.scale.set(PAW_SC); arm.visible = false;
+    const sh = new Sprite(pawShTex); sh.anchor.set(0.5); sh.alpha = 0; lvlBehind.addChild(sh);
+    const tr = new Graphics(); actors.addChild(tr, arm);
+    spell.run = {type: 'paw', t: 0, balls: [], x0, x1, arm, sh, tr, tips: PAW_TIPS.map(() => []), hit: new Set(), nHit: 0, still: 0, said: false, g: null, trA: 1,
+      clean() { for (const o of [arm, sh, tr]) if (!o.destroyed) o.destroy(); }};
+    pawLog = []; ui.banner('¡ZARPAZO GIGANTE!', 'HECHIZO'); SFX.whoosh(); setTimeout(() => SFX.fanfare(), 120);
+    const zk = Math.max(1, Math.min(1.6, (LEVEL_W + 200) / (x1 - x0 + 900))), z = cam.fitZoom * zk;
+    cam.follow({position: {x: (x0 + x1) / 2, y: GROUND - cam.sh / z * 0.4}}, zk);
+    queue.forEach(q => { q.alert = 1.4; });
+    return true;
+  }
+  const ease3 = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  function pawPose(r) { // ángulo del péndulo y largo del brazo según la fase
+    const T = PAW_T, G = r.g, t = r.t, back = 0.16;
+    if (t < T.hold) { const u = Math.min(1, (t - T.enter) / (T.hold - T.enter)), e = 1 - Math.pow(1 - u, 3); return [G.a0 + 0.02 * Math.sin(t * 9) * u, G.L - 1300 * (1 - e)]; }
+    if (t < T.swing) { const u = (t - T.hold) / (T.swing - T.hold); return [G.a0 - back * Math.sin(u * Math.PI / 2) + 0.012 * Math.sin(t * 60), G.L - 40 * u]; } // se echa para atrás y tiembla
+    if (t < T.swEnd) { const u = (t - T.swing) / (T.swEnd - T.swing); return [G.a0 - back + (G.a1 - G.a0 + back) * ease3(u), G.L - 40 + 40 * Math.sin(u * Math.PI)]; }
+    if (t < T.out) { const u = (t - T.swEnd) / (T.out - T.swEnd); return [G.a1 + 0.07 * Math.sin(u * Math.PI) * (1 - u), G.L]; }       // se pasa tantito y regresa
+    const u = Math.min(1, (t - T.out) / (T.gone - T.out)); return [G.a1 + 0.25 * u, G.L - 1900 * u * u];                              // se retira hacia arriba
+  }
+  function updatePaw(r, dt) {
+    const T = PAW_T, cx = (r.x0 + r.x1) / 2;
+    if (r.t > 1.5 && !r.banOff) { r.banOff = true; ui.hideBanner(); }
+    // la sombra de la pata gigante oscurece el piso de la fortaleza (crece mientras baja)
+    if (r.t < T.gone && !r.sh.destroyed) { const k = Math.min(1, r.t / 1.2), px = r.g ? r.arm.x : cx - 260 + 120 * k;
+      r.sh.position.set(px, GROUND - 6); r.sh.width = (900 + 500 * k) * (r.t > T.out ? 1 - (r.t - T.out) / (T.gone - T.out) : 1); r.sh.height = 140 + 60 * k; r.sh.alpha = 0.7 * k * (r.t > T.out ? Math.max(0, 1 - (r.t - T.out) / 0.4) : 1); }
+    if (r.t > 0.45 && !r.said) { r.said = true; const ms = dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz);   // todos miran hacia arriba aterrados
+      ms.forEach(o => { o.hurt = 0.45; o.aimK = Math.max(o.aimK || 0, 0.6); }); SFX.squeak();
+      const o = ms[Math.floor(Math.random() * ms.length)]; if (o) say(o, ['¡¿UN GATO\nGIGANTE?!', '¡NOS VA A\nBARRER!', '¡MAMÁÁÁ!', '¡¿Y ESA\nSOMBRA?!'][Math.floor(Math.random() * 4)], 1.6, 0.9); }
+    if (r.t >= T.enter && !r.g) { // geometría del péndulo: el hombro arriba de la pantalla, la pata roza el piso en el centro de la fortaleza
+      const top = cam.toWorld(0, 0).y, py = Math.min(top - 320, GROUND - 1300), L = GROUND - 120 - py, hw = (r.x1 - r.x0) / 2 + 180;
+      const am = Math.asin(Math.min(0.92, hw / L)); r.g = {px: cx, py, L, a0: -am - 0.42, a1: am + 0.5}; r.arm.visible = true; SFX.bigGrowl(); cam.shake(6);
+      queue.forEach(q => { q.alert = 1.6; q.shiver = 0.6; }); }
+    if (!r.g || r.arm.destroyed) return;
+    const [a, L] = pawPose(r), ca = Math.cos(a), sa = Math.sin(a), P = {x: r.g.px + L * sa, y: r.g.py + L * ca};
+    r.arm.position.set(P.x, P.y); r.arm.rotation = -a; r.arm.visible = r.t < T.gone;
+    const sw = r.t >= T.swing && r.t < T.swEnd;
+    if (sw && !r.swOn) { r.swOn = true; SFX.clawSwipe(); }
+    // squash & stretch: se estira en lo más rápido del barrido
+    const v = sw ? Math.sin((r.t - T.swing) / (T.swEnd - T.swing) * Math.PI) : 0; r.arm.scale.set(PAW_SC * (1 - 0.06 * v), PAW_SC * (1 + 0.04 * v));
+    // estelas de las 4 garras
+    const S = PAW_S * PAW_SC, tw = q => ({x: P.x + (q[0] * ca + q[1] * sa) * S, y: P.y + (-q[0] * sa + q[1] * ca) * S});
+    if (sw || (r.t < T.swEnd + 0.06 && r.swOn)) PAW_TIPS.forEach((q, i) => { r.tips[i].push(tw(q)); if (r.tips[i].length > 16) r.tips[i].shift(); });
+    if (r.t > T.swEnd) r.trA = Math.max(0, r.trA - dt / 0.45);
+    if (!r.tr.destroyed) { r.tr.clear(); if (r.trA > 0) for (const pts of r.tips) if (pts.length > 1) {
+      for (const [w, c, al] of [[110, 0xFFB45A, 0.28], [62, 0x1F2240, 0.25], [40, 0xFFFFFF, 0.95]]) { r.tr.moveTo(pts[0].x, pts[0].y); for (let j = 1; j < pts.length; j++) r.tr.lineTo(pts[j].x, pts[j].y);
+        r.tr.stroke({color: c, width: w * (0.5 + 0.5 * r.trA), alpha: al * r.trA, cap: 'round', join: 'round'}); } } }
+    if (!sw) return;
+    // golpe: cápsula pata → antebrazo; empuja en la dirección del barrido (tangente del péndulo) + un poco hacia arriba
+    const B = {x: P.x - sa * PAW_ARM, y: P.y - ca * PAW_ARM}, tx = ca, ty = -sa, spd = 0.45 + 0.55 * v;
+    cutRopesNear(P.x, P.y, PAW_R);
+    for (const d of [...dyn]) { if (d.dead || d.enter || d.patrol || r.hit.has(d)) continue;
+      const p = d.body.position, ex = B.x - P.x, ey = B.y - P.y, u = Math.max(0, Math.min(1, ((p.x - P.x) * ex + (p.y - P.y) * ey) / (ex * ex + ey * ey)));
+      const dist = Math.hypot(p.x - P.x - ex * u, p.y - P.y - ey * u) - Math.min(d.w, d.h) * 0.45; if (dist > PAW_R) continue;
+      r.hit.add(d); r.nHit++; const m = Math.min(1.5, Math.sqrt(40 / d.body.mass)), push = 24 * spd;
+      Sleeping.set(d.body, false); if (d.zz) wakeMouse(d);
+      Body.setVelocity(d.body, {x: tx * push * m + d.body.velocity.x * 0.2, y: ty * push * m * 0.6 - (6 + 5 * spd) * m});
+      Body.setAngularVelocity(d.body, d.body.angularVelocity + (0.12 + Math.random() * 0.15) * m);
+      const hp = d.max || 10; damage(d, (d.mat === 'mouse' ? 16 : 24) * spd * FRAGILE[d.mat], push);
+      pawLog.push([d.mat, Math.round(p.x), +spd.toFixed(2), d.dead ? 'muere' : Math.round(Math.max(0, d.life) / hp * 100) + '%']);
+      fx.burst('star', p.x, p.y, 4, 420, {up: 160, size: 0.8, life: 0.5}); { const n0 = fx.parts.length; fx.burst('fur', P.x, P.y, 3, 300, {up: 100, size: 0.9, life: 0.9, drag: 2.2, g: 260});
+        for (let j = n0; j < fx.parts.length; j++) fx.parts[j].s.tint = j % 2 ? 0xB59A74 : 0xFFFFFF; }
+      SFX.hit(d.mat, 1);
+      if (!d.dead && d.mat !== 'mouse') scratch(d, a);
+      if (r.nHit === 1) { cam.shake(22); cam.punch(0.05); screenFlash = 0.07; startle(P.x, 1); SFX.slam(); }
+    }
+  }
+  // tres arañazos en el bloque que aguantó el zarpazo (siguen al cuerpo; se van con él)
+  function scratch(d, a) {
+    if (d.scr && !d.scr.destroyed) d.scr.destroy();
+    const g = new Graphics(), l = Math.min(d.w, d.h) * 0.75 + Math.min(60, Math.max(d.w, d.h) * 0.2), s = Math.min(18, Math.min(d.w, d.h) * 0.16), ang = -0.6 - a - d.body.angle;
+    for (let i = -1; i <= 1; i++) { const ox = -Math.sin(ang) * s * i, oy = Math.cos(ang) * s * i, dx = Math.cos(ang) * l / 2, dy = Math.sin(ang) * l / 2;
+      g.moveTo(ox - dx, oy - dy).quadraticCurveTo(ox + dy * 0.12, oy - dx * 0.12, ox + dx, oy + dy).stroke({color: 0x2A1C14, width: 7, alpha: 0.75, cap: 'round'});
+      g.moveTo(ox - dx * 0.8 + 2, oy - dy * 0.8 + 3).quadraticCurveTo(ox + dy * 0.12 + 2, oy - dx * 0.12 + 3, ox + dx * 0.8 + 2, oy + dy * 0.8 + 3).stroke({color: 0xFFF2DC, width: 2.5, alpha: 0.6, cap: 'round'}); }
+    const par = d.sprite.parent || actors; par.addChildAt(g, par.getChildIndex(d.sprite) + 1); g.position.copyFrom(d.body.position); g.rotation = d.body.angle; d.scr = g;
   }
   // ---------- HECHIZO 4 (AB2: Blizzard) — ¡VENTISCA! ----------
   // Una ventisca barre la fortaleza de izquierda a derecha: todo lo que toca el frente de viento se CONGELA (azul hielo, capita
@@ -2404,12 +2566,12 @@ async function main() {
     const stars = win ? 1 + (score >= st[1]) + (score >= st[2]) : 0;
     const record = win && (!prev || score > prev.score);
     // premio: +1 hechizo (el que menos tenga; empate → estambre)
-    const rk = [['yarn', yarnInv], ['balloon', balInv], ['chili', chiInv], ['ice', iceInv]].filter(([, n]) => n < YARN_MAX).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
+    const rk = [['yarn', yarnInv], ['balloon', balInv], ['chili', chiInv], ['ice', iceInv], ['paw', pawInv + 2]].filter(([, n]) => n < YARN_MAX).sort((a, b) => a[1] - b[1])[0]?.[0] || null;
     const reward = win && stars === 3 && !spell.used && !isBoss() && rk;
-    if (reward === 'yarn') { yarnInv++; saveYarn(); } else if (reward === 'balloon') { balInv++; saveBal(); } else if (reward === 'chili') { chiInv++; saveChi(); } else if (reward === 'ice') { iceInv++; saveIce(); }
+    if (reward === 'yarn') { yarnInv++; saveYarn(); } else if (reward === 'balloon') { balInv++; saveBal(); } else if (reward === 'chili') { chiInv++; saveChi(); } else if (reward === 'ice') { iceInv++; saveIce(); } else if (reward === 'paw') { pawInv++; savePaw(); }
     if (win) try { localStorage.setItem(key, JSON.stringify({score: Math.max(score, prev?.score || 0), stars: Math.max(stars, prev?.stars || 0)})); } catch (e) {}
     const final = win && levelId === LEVELS[LEVELS.length - 1]; // jefe final vencido: panel especial
-    ui.show({win, stars, score, best: Math.max(win ? score : 0, prev?.score || 0), record, name: final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final, final, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex}[reward] : null, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA'}[reward] || 'ESTAMBRE'});
+    ui.show({win, stars, score, best: Math.max(win ? score : 0, prev?.score || 0), record, name: final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final, final, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex, paw: pawCardTex}[reward] : null, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA', paw: 'ZARPAZO'}[reward] || 'ESTAMBRE'});
   }
   // compat. con la prueba anterior: GAME.launch(vx, vy) dispara el gato que esté en la resortera
   function launch(vx, vy) { ui.closeCard(true); if (state === 'ready') { tutDone = true; sling.held = false; sling.pouch = {...sling.rest}; shoot({x: vx, y: vy}); } }
@@ -4248,7 +4410,7 @@ async function main() {
   });
   let hatDirty = false; const QS0 = new URLSearchParams(location.search);
   const menus = new Menus(app, {
-    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv,
+    eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv,
     onPlay: id => buildLevel(id, true),
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },
     getHat: n => hats[n] || 'none', onHat: (n, h) => { setHat(n, h); hatDirty = true; }, allHats: QS0.has('allhats'),
@@ -4348,6 +4510,7 @@ async function main() {
         if (av > 0.004 && av < 0.035 && d.body.speed < 3) { SFX.creak(d.skin, Math.min(1, av / 0.02) * Math.min(1, d.w * d.h / 20000)); d.creakAt = time + 0.8 + Math.random() * 0.8; }
       }
       if (d.frz) frzLook(d, dt);
+      if (d.scr) { d.scr.position.set(d.sprite.x, d.sprite.y); d.scr.rotation = d.sprite.rotation; }
       // altura = hueco entre el borde de abajo del cuerpo y la superficie (antes d.w/2: las tablas anchas quedaban "pegadas" al piso)
       const sy = surfaceY(p.x, p.y, d), hgt = Math.max(0, sy - d.body.bounds.max.y); d.shadow.position.set(p.x, sy);
       const par = surfStatic ? shelfShade : lvlBehind; if (d.shadow.parent !== par && !par.destroyed) par.addChild(d.shadow);
@@ -4390,6 +4553,6 @@ async function main() {
   }
 
   const toScreen = (x, y) => ({x: app.screen.width / 2 + (x - cam.x) * cam.zoom, y: app.screen.height / 2 + (y - cam.y) * cam.zoom});
-  window.GAME = {get bmp() { return bumpers.map(bp => [Math.round(bp.body.position.x), Math.round(bp.body.position.y), bp.frzHit || 0, bp.n || 0]); }, crackBump: (i, k) => { const bp = bumpers[i]; if (bp?.frz) crackBump(bp, k, bp.body.position.x, bp.body.bounds.min.y); return !!bumpers[i]?.frz; }, get frzF() { const P = flowers[0]?.frz?.plug; return P ? [P.position.x, P.position.y] : null; }, get flLog() { return flLog; }, get flw() { return flowers.map(F => [Math.round(F.x), Math.round(F.y), F.r, F.kind || 'flor']); }, skipRoom: () => { if (state === 'ready' && roomIdx < rooms().length - 1) { nextRoom(0); return true; } return false; }, crackTrap: (i, k) => { const F = flowers[i]; if (F) trapJolt(F, k, F.x, F.y - F.r); return !!(F && F.frz); }, sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, castIce, crackPort: (i, k) => { const P = portals[i]; if (P?.frz) crackPort(P, k, P.x, P.y - P.r * 0.5); return !!portals[i]?.frz; }, crackSpin: (i, k) => { const m = movers[i]; if (m?.frz) crackSpin(m, k, m.x0, m.y0 - 30); return !!movers[i]?.frz; }, get frz() { return {rope: [ropeFrzN, ropeFrzLog, ropes.filter(r => !r.bal).map(r => r.frz ? (r.cut ? 'cortada' : +r.frz.t.toFixed(2)) : null)], spin: [spinFrzN, spinFrzLog, movers.filter(m => m.spin).map(m => m.frz ? [+m.frz.t.toFixed(2), m.frz.cr, m.frz.hit || 0, +m.body.angle.toFixed(2)] : m.thaw ? ['roto', +(m.spK ?? 1).toFixed(2)] : null)], port: [portFrzN, portFrzLog, portals.map(P => P.frz ? [+P.frz.t.toFixed(2), P.frz.cr, P.frz.hit || 0] : P.thaw ? 'roto' : null)], bump: [bumpFrzN, bumpFrzLog, bumpers.map(bp => bp.frz ? [+bp.frz.t.toFixed(2), bp.frz.cr] : bp.thaw ? 'roto' : null)], trap: [trapFrzN, trapFrzLog, flowers.map(F => F.frz ? [+F.frz.t.toFixed(2), F.frz.cr] : F.thaw ? 'roto' : null)], bal: [balFrzN, balFrzLog, ropes.filter(r => r.bal).map(r => r.bal.frz ? +r.bal.frz.t.toFixed(2) : null)], N: spell.run?.N, n: frzN, log: frzLog, on: dyn.filter(d => d.frz).length, all: dyn.length, ice: iceInv, vig: +iceVigA.toFixed(2)}; }, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : ropes.includes(stgOn) ? 'cue' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : isLift(stgOn) ? 'pla' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], rope: [ropeFearN, ropeFearLog], rk: ropes.filter(r => !r.bal).map(r => +(r.aimK || 0).toFixed(2)), pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)]), lift: [liftFearN, liftFearLog], lk: movers.filter(isLift).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
+  window.GAME = {get paw() { const r = spell.run; return {tex: () => [pawTex, pawCardTex].map(t => t?.source?.resource?.toDataURL?.()), log: pawLog, inv: pawInv, t: r?.type === 'paw' ? +r.t.toFixed(2) : null, hit: r?.nHit, g: r?.g}; }, get bmp() { return bumpers.map(bp => [Math.round(bp.body.position.x), Math.round(bp.body.position.y), bp.frzHit || 0, bp.n || 0]); }, crackBump: (i, k) => { const bp = bumpers[i]; if (bp?.frz) crackBump(bp, k, bp.body.position.x, bp.body.bounds.min.y); return !!bumpers[i]?.frz; }, get frzF() { const P = flowers[0]?.frz?.plug; return P ? [P.position.x, P.position.y] : null; }, get flLog() { return flLog; }, get flw() { return flowers.map(F => [Math.round(F.x), Math.round(F.y), F.r, F.kind || 'flor']); }, skipRoom: () => { if (state === 'ready' && roomIdx < rooms().length - 1) { nextRoom(0); return true; } return false; }, crackTrap: (i, k) => { const F = flowers[i]; if (F) trapJolt(F, k, F.x, F.y - F.r); return !!(F && F.frz); }, sayM: (i, s, dur = 2, sc = 1) => say(dyn[i], s, dur, sc), get bubs() { return bubbles.map(b => ({i: dyn.indexOf(b.d), gone: !!b.gone, x: Math.round(b.c.x), y: Math.round(b.c.y), oy: Math.round(b.oy), a: +b.c.alpha.toFixed(2)})); }, get bumpDbg() { return bumpers.map(b => b.dbg); }, get bumps() { return bumpers.map(b => b.n || 0); }, get movers() { return movers.map(m => ({x: m.body.position.x, y: m.body.position.y, t: m.t, fall: !!m.fall, car: !!m.whl, broke: !!m.broke, life: m.life == null ? null : Math.round(m.life * 10) / 10, dmg: m.dmg})); }, get ropes() { return ropes.map(r => ({cut: !!r.cut, x: r.A.x, y: r.A.y, len: r.len, bx: r.d.body.position.x, by: r.d.body.position.y, dead: !!r.d.dead, px: r.px, bal: !!r.bal, away: !!r.bal?.away, pop: !!(r.bal && r.cut && !r.bal.away)})); }, cutRopesNear, dropCar: i => dropCar(movers.filter(m => m.whl)[i], 1), castSpell, castBalloon, castChili, castIce, castPaw, crackPort: (i, k) => { const P = portals[i]; if (P?.frz) crackPort(P, k, P.x, P.y - P.r * 0.5); return !!portals[i]?.frz; }, crackSpin: (i, k) => { const m = movers[i]; if (m?.frz) crackSpin(m, k, m.x0, m.y0 - 30); return !!movers[i]?.frz; }, get frz() { return {rope: [ropeFrzN, ropeFrzLog, ropes.filter(r => !r.bal).map(r => r.frz ? (r.cut ? 'cortada' : +r.frz.t.toFixed(2)) : null)], spin: [spinFrzN, spinFrzLog, movers.filter(m => m.spin).map(m => m.frz ? [+m.frz.t.toFixed(2), m.frz.cr, m.frz.hit || 0, +m.body.angle.toFixed(2)] : m.thaw ? ['roto', +(m.spK ?? 1).toFixed(2)] : null)], port: [portFrzN, portFrzLog, portals.map(P => P.frz ? [+P.frz.t.toFixed(2), P.frz.cr, P.frz.hit || 0] : P.thaw ? 'roto' : null)], bump: [bumpFrzN, bumpFrzLog, bumpers.map(bp => bp.frz ? [+bp.frz.t.toFixed(2), bp.frz.cr] : bp.thaw ? 'roto' : null)], trap: [trapFrzN, trapFrzLog, flowers.map(F => F.frz ? [+F.frz.t.toFixed(2), F.frz.cr] : F.thaw ? 'roto' : null)], bal: [balFrzN, balFrzLog, ropes.filter(r => r.bal).map(r => r.bal.frz ? +r.bal.frz.t.toFixed(2) : null)], N: spell.run?.N, n: frzN, log: frzLog, on: dyn.filter(d => d.frz).length, all: dyn.length, ice: iceInv, vig: +iceVigA.toFixed(2)}; }, get spell() { return {used: spell.used, kind: spell.kind, running: !!spell.run, inv: yarnInv, bal: balInv, chi: chiInv, chiAvail: chiAvail(), avail: spellAvail(), balAvail: balAvail(), balls: spell.run ? spell.run.balls.length : 0, infl: dyn.filter(d => d.infl).length}; }, app, cam, catT, get queue() { return queue; }, swapCat, get onSling() { return onSling; }, menus, pause, engine, sling, launch, ui, buildLevel, get levelId() { return levelId; }, get room() { return roomIdx; }, get rooms() { return rooms().length; }, killMice: () => dyn.filter(d => d.mat === 'mouse').forEach(d => destroyDyn(d)), toScreen, tap: () => { if (canPower(flying)) { flying.power = true; activatePower(flying); } }, get score() { return score; }, addPts: v => { score += v; }, meter: meterState, wreck, get dyn() { return dyn; }, debugBreak: i => destroyDyn(dyn[i]), splash: (x, y, w = 120, h = 160) => fx.splash(x, y, w, h), fx, hitRobot: (d, a) => damage(d, a), stirM: i => stirMouse(dyn[i]), wakeM: i => wakeMouse(dyn[i]), boom: (x, y, dmg = 0, push = 0) => { fx.explosion(x, y, 200); blast(x, y, 280, push, dmg); startle(x, 1); cam.shake(30); }, get state() { return state; }, get bg() { return curBg; }, get flying() { return flying; }, get slideN() { return slideN; }, get landN() { return [landN, heavyN, grassN, kickN, chipN, dustyN]; }, get nearN() { return nearN; }, get gaze() { return {n: gazeN, me: meN, dist: dyn.filter(d => d.aimDist != null && d.mat === 'mouse' && !d.dead).map(d => [dyn.indexOf(d), d.aimDist, Math.round(d.w)]), on: dyn.filter(d => d.aimLook).map(d => dyn.indexOf(d)), look: dyn.filter(d => d.look).map(d => [dyn.indexOf(d), +d.look.x.toFixed(2), +d.look.y.toFixed(2)])}; }, get aim() { return {hold: +aimHold.toFixed(2), nerv: +aimNerv.toFixed(2), ep: aimEp, peak: aimPeak, log: aimLog}; }, get grrN() { return grrN; }, get joyN() { return joyN; }, joyQueue, get joy() { return [...cards.values()].filter(c => c.joy).map(c => +c.joy.t.toFixed(2)); }, get chargedN() { return chargedN; }, get stage() { return {n: stgN, log: stgLog, on: stgOn ? (stgOn.bal ? 'bal' + ropes.indexOf(stgOn) : ropes.includes(stgOn) ? 'cue' + ropes.indexOf(stgOn) : stgOn.spin ? 'asp' + movers.indexOf(stgOn) : isLift(stgOn) ? 'pla' + movers.indexOf(stgOn) : portals.includes(stgOn) ? 'aro' + stgOn.i : 'reb' + bumpers.indexOf(stgOn)) : null, gk: ropes.filter(r => r.bal).map(r => +(r.bal.aimK || 0).toFixed(2)), fear: [balFearN, balFearLog], rope: [ropeFearN, ropeFearLog], rk: ropes.filter(r => !r.bal).map(r => +(r.aimK || 0).toFixed(2)), pk: portals.map(P => +(P.aimK || 0).toFixed(2)), bk: bumpers.map(b => +(b.aimK || 0).toFixed(2)), sk: movers.filter(m => m.spin && m.R).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)]), lift: [liftFearN, liftFearLog], lk: movers.filter(isLift).map(m => [movers.indexOf(m), +(m.aimK || 0).toFixed(2)])}; }, get sad() { return {n: sadN, log: sadLog, on: flowers.map(F => F.sadT == null ? null : +F.sadT.toFixed(2))}; }, get hungry() { return {n: hungN, on: hungF ? flowers.indexOf(hungF) : -1, log: hungLog, w: flowers.map(F => +(F.want || 0).toFixed(2))}; }, get tntAim() { return {n: tntAimN, on: tntAimD ? dyn.indexOf(tntAimD) : -1, log: tntAimLog, k: dyn.filter(d => d.mat === 'tnt').map(d => +(d.aimK || 0).toFixed(2))}; }, get strain() { return strain ? [+strain.t.toFixed(2), strain.on, !!strain.sw, strainN] : [0, false, false, strainN]; }, get slingGrr() { return slingGrr ? [+slingGrr.t.toFixed(2), !!slingGrr.mk, slingGrrN] : [null, false, slingGrrN]; }, grrQueue, get grr() { return [...cards.values()].filter(c => c.grr).map(c => [+c.grr.t.toFixed(2), !!c.grr.mk]); }, get landLog() { return landLog; }, syncFloors, get floors() { return [fx.floors.length, fx.floorHits]; }, get chipLog() { return chipLog; }, set ts(v) { dbgTs = v; }, massLog: () => GAME.dyn.filter(d => !d.dead).map(d => [d.mat, +d.body.mass.toFixed(1)]), get flyShadow() { return {a: +flyShadow.alpha.toFixed(2), x: Math.round(flyShadow.x), y: Math.round(flyShadow.y), w: Math.round(flyShadow.width), on: !!flyShadow.parent}; }, get bubbles() { return bubbles.length; }, rockets, rktLog, portLog, flLog, get warned() { return [warnedTnt, warnedPort, warnedFl, +readyIdle.toFixed(1)]; }, get flowers() { return flowers.map(F => ({kind: F.kind || 'flower', mx: F.mx, my: F.my, x: F.x, y: F.y, r: F.r, a: F.a, hold: !!F.hold, bonk: F.bonk || 0, pop: F.pop || 0, blast: F.blast || 0, lid: F.lv ? [Math.round(F.lv.x || 0), Math.round(F.lv.y), +F.lv.r.toFixed(2)] : null, solid: !!F.body})); }, get portals() { return portals.map(P => ({x: P.x, y: P.y, r: P.r, a: P.a})); }, endTurn, get turnKills() { return turnKills; }, get roomShots() { return roomShots; }, get stamp() { return stamp.visible ? stampTxt.text : ''; }, get cards() { return [...cards.values()].filter(c => !c.gone).map(c => { const g = c.getGlobalPosition(); return {id: c.qid, x: g.x, y: g.y, sel: !!onSling && onSling.id === c.qid}; }); }, get quality() { return {on: Q.on, res: app.renderer.resolution, fxK: fx.k ?? 1, steps: RES, i: Q.i, fails: Q.fails, log: Q.log}; }, get bloom() { return {n: bloomN, on: !!bloomP, a: +bloomSp.alpha.toFixed(2), w: Math.round(bloomSp.width), x: Math.round(bloomSp.x), y: Math.round(bloomSp.y)}; }, get slowVig() { return {v: +slowVig.toFixed(2), a: +slowVigSp.alpha.toFixed(2), vis: slowVigSp.visible, w: slowVigSp.width, idx: app.stage.children.indexOf(slowVigSp), n: app.stage.children.length, slow: +slow.toFixed(2)}; }, hats, setHat: (n, h) => { setHat(n, h); buildLevel(levelId, false); }, ready: true};
 }
 main().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="color:#fff">${e.stack || e}</pre>`); });

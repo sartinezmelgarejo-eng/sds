@@ -435,3 +435,14 @@ export function portThaw() { if (!ok('pthw', 0.3)) return; const t = ctx.current
 export function spinJam() { if (!ok('sjam', 0.4)) return; const t = ctx.currentTime;
   tone(t, 220, 'sawtooth', 0.035, 0.6, 70); for (let i = 0; i < 5; i++) noise(t + i * (0.08 + i * 0.03), 0.05, 'bandpass', rnd(700, 1100) - i * 100, 4, 0.06, 0.05);
   noise(t + 0.62, 0.25, 'highpass', 4800, 0.8, 0.07, 0.2, 7000); tone(t + 0.62, 2800, 'sine', 0.02, 0.2, 3400); }
+// ¡ZARPAZO GIGANTE!: rugido grave de gato enorme (sierra que sube y baja con trémolo + aliento) …
+export function bigGrowl() { if (!ok('bgrl', 1)) return; const t = ctx.currentTime;
+  const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t); o.frequency.linearRampToValueAtTime(128, t + 0.45); o.frequency.exponentialRampToValueAtTime(62, t + 1.15);
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 4; f.frequency.setValueAtTime(380, t); f.frequency.linearRampToValueAtTime(900, t + 0.45); f.frequency.exponentialRampToValueAtTime(300, t + 1.15);
+  const trem = ctx.createGain(), lfo = ctx.createOscillator(), dep = ctx.createGain(); lfo.frequency.value = 17; dep.gain.value = 0.4; trem.gain.value = 0.6; lfo.connect(dep); dep.connect(trem.gain);
+  const g = ctx.createGain(); env(g, t, 0.12, 0.6, 1.05); o.connect(f); f.connect(trem); trem.connect(g); g.connect(master); o.start(t); lfo.start(t); o.stop(t + 1.25); lfo.stop(t + 1.25);
+  noise(t, 1.1, 'bandpass', 500, 1.2, 0.12, 1.0, 260); }
+// … y el zarpazo: aire cortado que sube de tono + "shing" de 4 garras escalonadas
+export function clawSwipe() { if (!ok('claw', 0.5)) return; const t = ctx.currentTime;
+  noise(t, 0.42, 'bandpass', 350, 1.6, 0.85, 0.4, 3800); noise(t + 0.05, 0.3, 'highpass', 2500, 0.7, 0.25, 0.28, 7000);
+  for (let i = 0; i < 4; i++) { tone(t + 0.12 + i * 0.035, 3100 + i * 260, 'sine', 0.07, 0.3, 2500 + i * 200); tone(t + 0.12 + i * 0.035, 4700 + i * 300, 'triangle', 0.025, 0.18); } }
