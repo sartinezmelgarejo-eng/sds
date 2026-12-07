@@ -2145,10 +2145,12 @@ async function main() {
       k.strokeStyle = 'rgba(255,255,255,0.9)'; k.lineWidth = lw * 0.45; k.beginPath(); k.moveTo(bx + px * w * 0.4, by + py * w * 0.4); k.quadraticCurveTo(mx + px * w * 0.35, my + py * w * 0.35 - 0.03 * s, (cx * 0.7 + mx / s * 0.3) * s, (cy * 0.7 + my / s * 0.3) * s); k.stroke(); });
     k.restore();
   }
-  const pawCardTex = canvasTex(180, 170, k => {
-    k.lineCap = 'round'; for (let i = 0; i < 3; i++) { k.strokeStyle = '#1F2240'; k.lineWidth = 11; k.beginPath(); k.moveTo(18 + i * 16, 150 - i * 6); k.quadraticCurveTo(60 + i * 18, 110 - i * 10, 150 + i * 6, 120 - i * 34); k.stroke();
-      k.strokeStyle = '#FFFFFF'; k.lineWidth = 5; k.stroke(); }                                                // tres arañazos detrás
-    k.save(); k.translate(78, 98); k.rotate(-0.5); drawPaw(k, 0, 0, 50, 120); k.restore(); }, 2);
+  const clawMarks = (k, x, y, sz, lw) => { k.save(); k.translate(x, y); k.lineCap = 'round';                        // tres arañazos curvos
+    for (const [c, w] of [['rgba(255,160,70,0.55)', lw * 2.6], ['#1F2240', lw * 1.7], ['#FFFFFF', lw]]) { k.strokeStyle = c; k.lineWidth = w;
+      for (let i = -1; i <= 1; i++) { k.beginPath(); k.moveTo(-sz * 0.5 + i * sz * 0.3, -sz * 0.5 + i * sz * 0.05); k.quadraticCurveTo(i * sz * 0.3 + sz * 0.05, -sz * 0.05, sz * 0.42 + i * sz * 0.3, sz * 0.55 - i * sz * 0.05); k.stroke(); } }
+    k.restore(); };
+  const pawCardTex = canvasTex(180, 170, k => { clawMarks(k, 128, 112, 70, 4.5); k.save(); k.translate(90, 112); k.rotate(-0.55); drawPaw(k, 0, 0, 44, 66); k.restore(); }, 2);
+  const clawTex = canvasTex(110, 110, k => clawMarks(k, 55, 55, 72, 6), 2);
   let pawTex = null, pawShTex = null;
   const pawTexes = () => { pawTex = pawTex || canvasTex(420, 2400, k => drawPaw(k, 190, 2400 - 150, PAW_S, 2400 - 160)); // brazo largo: siempre sale de arriba de la pantalla
     pawShTex = pawShTex || canvasTex(256, 64, k => { k.fillStyle = ART.rad(k, 128, 32, 4, 128, [[0, 'rgba(20,14,30,0.9)'], [0.6, 'rgba(20,14,30,0.45)'], [1, 'rgba(20,14,30,0)']]); k.save(); k.scale(1, 0.25); k.translate(0, 96); k.fillRect(0, -128, 256, 256); k.restore(); }); };
@@ -2156,7 +2158,7 @@ async function main() {
   { const q = new URLSearchParams(location.search); if (q.has('paw')) pawInv = +q.get('paw'); }
   const savePaw = () => { try { localStorage.setItem('gatos.paw', String(pawInv)); } catch (e) {} };
   const pawAvail = () => spellOk() && pawInv > 0;
-  const makePawCard = () => Object.assign(spellCard('paw', pawCardTex, 0.5, [[pawCardTex, 0.24], [pawCardTex, 0.24]], 'ZARPAZO', pawInv, castPaw), {qid: PAW_ID, kind: 'paw'});
+  const makePawCard = () => Object.assign(spellCard('paw', pawCardTex, 0.5, [[clawTex, 0.26], [clawTex, 0.26]], 'ZARPAZO', pawInv, castPaw), {qid: PAW_ID, kind: 'paw'});
   SPELLS.push({id: PAW_ID, avail: pawAvail, make: makePawCard});
   let pawLog = [];
   function castPaw() {
