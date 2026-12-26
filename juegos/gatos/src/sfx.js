@@ -446,3 +446,7 @@ export function bigGrowl() { if (!ok('bgrl', 1)) return; const t = ctx.currentTi
 export function clawSwipe() { if (!ok('claw', 0.5)) return; const t = ctx.currentTime;
   noise(t, 0.42, 'bandpass', 350, 1.6, 0.85, 0.4, 3800); noise(t + 0.05, 0.3, 'highpass', 2500, 0.7, 0.25, 0.28, 7000);
   for (let i = 0; i < 4; i++) { tone(t + 0.12 + i * 0.035, 3100 + i * 260, 'sine', 0.07, 0.3, 2500 + i * 200); tone(t + 0.12 + i * 0.035, 4700 + i * 300, 'triangle', 0.025, 0.18); } }
+// destello de la lata dorada (pista): "ting-a-ling" agudito y suave, que se nota sin estorbar
+export function glint(v = 0.5) { if (!ok('glint', 1.5)) return; const t = ctx.currentTime;
+  [2637, 3136, 3951].forEach((f, i) => { tone(t + i * 0.06, f, 'sine', 0.07 * v, 0.35 + i * 0.1); tone(t + i * 0.06, f * 2.01, 'sine', 0.02 * v, 0.2); });
+  noise(t, 0.25, 'highpass', 7000, 0.7, 0.03 * v, 0.22); }
