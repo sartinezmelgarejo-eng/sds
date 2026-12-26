@@ -253,8 +253,20 @@ export class UI {
         const tl = add(txt(r.daily ? (r.daily.first ? '¡RETO DEL DÍA CUMPLIDO!' : 'YA CUMPLISTE EL RETO DE HOY') : '¡ATÚN RECUPERADO!', 46, r.daily?.first ? '#A8F06A' : '#BDEBFF'), 0, 125); tl.anchor.set(0.5); A.push({o: tl, t0: 0.75, dur: 0.3, k: 'pop'});
       }
     } else {
-      const m = add(new Sprite(this.mouseTex), 0, -90); m.anchor.set(0.5); A.push({o: m, t0: 0.3, dur: 0.4, k: 'pop', s: 1.45, laugh: true});
-      const tl = add(txt('¡Los ratones se quedan con el atún!', 46, '#FFFFFF'), 0, 115); tl.anchor.set(0.5); A.push({o: tl, t0: 0.5, dur: 0.3, k: 'pop'});
+      const M = r.mice && r.mice.total > 0 ? r.mice : null, close = M && M.left === 1 && M.total > 1, my = M ? -158 : -90;
+      const m = add(new Sprite(this.mouseTex), 0, my); m.anchor.set(0.5); A.push({o: m, t0: 0.3, dur: 0.4, k: 'pop', s: M ? 1.0 : 1.45, laugh: true, y0: my});
+      if (close) { // AB2: casi lo lograste → letrero amarillo que late
+        const c1 = add(txt('¡TE FALTÓ POQUITO!', 64, '#FFE27A'), 0, -22); c1.anchor.set(0.5); A.push({o: c1, t0: 0.5, dur: 0.35, k: 'pop', pulse: true, s: 1});
+        const c2 = add(txt('¡SOLO SE SALVÓ UN RATÓN!', 36, '#FFFFFF'), 0, 34); c2.anchor.set(0.5); A.push({o: c2, t0: 0.62, dur: 0.3, k: 'pop'});
+      } else { const tl = add(txt(M ? (M.left === M.total ? (M.total > 1 ? '¡NO CAYÓ NI UN RATÓN!' : '¡EL RATÓN SE SALVÓ!') : `¡SE SALVARON ${M.left} RATONES!`) : '¡Los ratones se quedan con el atún!', 46, '#FFFFFF'), 0, M ? 10 : 115); tl.anchor.set(0.5); A.push({o: tl, t0: 0.5, dur: 0.3, k: 'pop'}); }
+      if (M) { // fila: caídos (mareados, en gris, con palomita) y luego los que se salvaron (se ríen y brincan); el último de "poquito" con aro rojo que late
+        const n = M.icons.length, gap = Math.min(112, 820 / Math.max(1, n - 1)), x0 = -gap * (n - 1) / 2, sc = Math.min(1, gap / 112) * 1.3;
+        M.icons.forEach((ic, i) => { const g = add(new Container(), x0 + i * gap, 140), sp = new Sprite(ic.tex); sp.anchor.set(0.5, 0.58);
+          if (ic.dead) { sp.tint = 0x8A8AA6; sp.alpha = 0.72; const ok = new Graphics().circle(0, 3, 15).fill(0x1F2240).circle(0, 0, 15).fill(0x4CC22A).stroke({color: 0x1F2240, width: 4})
+            .moveTo(-7, 0).lineTo(-2, 6).lineTo(8, -6).stroke({color: 0xFFFFFF, width: 4.5, cap: 'round', join: 'round'}); ok.position.set(24, 22); g.addChild(sp, ok); }
+          else { if (close) { const ring = new Graphics().circle(0, 0, 40).fill({color: 0xE5341E, alpha: 0.45}).circle(0, 0, 40).stroke({color: 0xFF5A3C, width: 7}); g.addChild(ring); g.ring = ring; } g.addChild(sp); }
+          A.push({o: g, t0: 0.7 + i * (ic.dead ? 0.07 : 0.14) + (ic.dead ? 0 : 0.15), dur: 0.3, k: 'pop', s: sc * (ic.dead ? 0.9 : close ? 1.2 : 1.05), mrow: !ic.dead, y0: 140, ph: i * 0.7}); });
+      }
     }
     // AB2: premio ganado (hechizo de estambre por 3 estrellas sin usar hechizo) — sale al lado de la lata con chispas y se mece
     if (r.win && r.reward) { const g = add(new Container(), 400, 40), y = new Sprite(r.reward); y.anchor.set(0.5); y.scale.set(r.rewardName === 'GLOBOS' ? 0.72 : r.rewardName === 'CHILE' ? 0.8 : 0.95); y.rotation = 0.15;
@@ -435,7 +447,8 @@ export class UI {
       if (u > 1 && a.pulse) a.o.scale.set(a.s * (1 + Math.sin((t - a.t0) * 5) * 0.045));
       if (u > 1 && a.cheer != null) { const c = (t * 1.6 + a.cheer * 0.33) % 1, h = c < 0.45 ? Math.sin(c / 0.45 * Math.PI) : 0;
         a.o.y = a.y0 - h * 70; const sq = c < 0.45 ? 1 + h * 0.06 : 1 - Math.sin((c - 0.45) / 0.55 * Math.PI) * 0.07; a.o.scale.set(a.s / Math.sqrt(sq), a.s * sq); a.o.rotation = h * (a.cheer - 1) * 0.12; }
-      if (u > 1 && a.laugh) { a.o.rotation = Math.sin(t * 14) * 0.06; a.o.y = -90 - Math.abs(Math.sin(t * 7)) * 18; }
+      if (u > 1 && a.laugh) { a.o.rotation = Math.sin(t * 14) * 0.06; a.o.y = (a.y0 ?? -90) - Math.abs(Math.sin(t * 7)) * 18; }
+      if (u > 1 && a.mrow) { const h = Math.abs(Math.sin(t * 6 + a.ph)); a.o.y = a.y0 - h * 12; a.o.rotation = Math.sin(t * 12 + a.ph) * 0.08; if (a.o.ring) { const k = 1 + 0.12 * Math.sin(t * 7); a.o.ring.scale.set(k); a.o.ring.alpha = 0.7 + 0.3 * Math.sin(t * 7); } }
     }
     for (const c of this.cans) this.updateCan(c, t, dt);
     this.updFur(t, dt); this.updQuests(t, dt);
