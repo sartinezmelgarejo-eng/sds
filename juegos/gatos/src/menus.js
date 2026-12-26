@@ -144,6 +144,7 @@ export class Menus {
     this.soundBtn(W - 110, H - 110, 4.1);
     this.btn(this.T.hatBtn, () => { SFX.whoosh(); this.showHats('title'); }, 0.55, 110, H - 110, 4.1, this.newHats().length > 0);
     this.dailyBtn(300, H - 128, 4.2);
+    this.towerBtn(500, H - 110, 4.25);
   }
 
   // ---------- selector de niveles ----------
@@ -276,10 +277,11 @@ export class Menus {
     this.T.towerBtn = this.T.towerBtn || btnTex(150, 'red', (k, x, y, h) => { const b = h * 0.3;
       ART.cardboard(k, x - b * 1.05, y + b * 0.05, b, b * 0.9, {seed: 2, label: false}); ART.cardboard(k, x + b * 0.05, y + b * 0.05, b, b * 0.9, {seed: 5, label: false});
       ART.cardboard(k, x - b * 0.5, y - b * 0.88, b, b * 0.9, {seed: 7, label: false}); ART.strokedText(k, '?', x, y - b * 0.4, h * 0.3, '#FFE27A'); });
-    const b = this.btn(this.T.towerBtn, () => { SFX.whoosh(); this.showTower(); }, 0.62, x, y, d, !this.towerUsed());
+    const b = this.btn(this.T.towerBtn, () => { SFX.whoosh(); this.showTower(this.screen); }, 0.62, x, y, d, !this.towerUsed());
     return b;
   }
-  showTower() {
+  showTower(from = this.towerFrom || 'select') {
+    this.towerFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : this.showSelect(); };
     this.clear(); this.screen = 'tower'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
     const S = this.o, SPK = {yarn: ['yarnTex', 0.5, '#E2CCFF', 'ESTAMBRE'], bal: ['balloonTex', 0.48, '#FFC8DC', 'RATONES GLOBO'], chi: ['chiliTex', 0.48, '#FFC9A8', 'CHILE'], ice: ['blizTex', 0.5, '#CDEFFF', 'VENTISCA'], paw: ['pawTex', 0.48, '#FFE2B8', 'ZARPAZO']};
     const kinds = Object.keys(SPK).filter(k => S[SPK[k][0]]);
@@ -295,7 +297,7 @@ export class Menus {
     const FLOORS = 5, GIVE = [1, 1, 2, 2, 3];
     const R = this.tower = {floor: 0, loot: {}, state: 'pick', boxes: []};
     this.item(txt('TORRE DE LA SUERTE', 112, '#FFE27A'), W / 2 + 120, 150, 2.3, 'drop');
-    this.btn(T.back, () => { SFX.whoosh(); this.showSelect(); }, 0.62, 110, 110, 2.3);
+    this.btn(T.back, back, 0.62, 110, 110, 2.3);
     const used = this.towerUsed();
     // la torre: 5 pisos apilados (abajo = piso 1), el de arriba con la lata de atún dorada
     const fl = [], fx0 = 330;
@@ -303,10 +305,10 @@ export class Menus {
     for (let i = 0; i < FLOORS; i++) rail.roundRect(-120, -i * 205 - 120, 240, 18, 8).fill(0x6E4520).stroke({color: 0x1F2240, width: 5});
     this.item(rail, fx0, 1340, 2.32, 'fade');
     for (let i = 0; i < FLOORS; i++) { const c = new Container(), b = new Sprite(i === 0 && !used ? T.floorOn : T.floorOff); b.anchor.set(0.5); b.scale.set(1 / 1.5); c.addChild(b);
-      const n = txt(`PISO ${i + 1}`, 46, '#FFFFFF'); n.anchor.set(0.5); n.position.set(-20, -4); c.addChild(n);
+      const n = txt(`PISO ${i + 1}`, 46, '#FFFFFF'); n.anchor.set(0.5); n.position.set(-38, -4); c.addChild(n);
+      const g = txt(`×${GIVE[i]}`, 40, i ? '#FFE27A' : '#C9D2FF', 0.22); g.anchor.set(0.5); g.position.set(100, -2); c.addChild(g);   // premio por caja en ese piso
       c.lab = n; c.base = b; fl.push(c); this.item(c, fx0, 1330 - i * 205, 2.35 + i * 0.07); }
     const tn = this.item(new Sprite(T.tuna), fx0, 1330 - FLOORS * 205 + 60, 2.75, 'pop', 1 / 1.5 * 1.1); tn.anchor.set(0.5);
-    const crown = this.item(txt(`×${GIVE[4]}`, 44, '#FFE27A'), fx0 + 110, 1330 - FLOORS * 205 + 90, 2.8);
     // marcador del gato en el piso actual (Omi asomado)
     const c0 = S.cats[1], cat = new Sprite(c0.tex); cat.anchor.set(c0.ax, c0.ay);
     const catIt = this.item(cat, fx0 + 225, 1330, 2.7, 'pop', 120 / c0.tex.height); catIt.rotation = 0.15;
@@ -340,12 +342,12 @@ export class Menus {
       if (B.mouse) { const m = new Sprite(S.smallMouseTex); m.anchor.set(0.5); m.scale.set(1.3); content = new Container(); content.addChild(m); }
       else { const sp = new Sprite(S[SPK[B.prize.k][0]]); sp.anchor.set(0.5); content = new Container(); content.addChild(sp); sp.scale.set(SPK[B.prize.k][1] * 2.1);
         const n = txt('×' + B.prize.n, 80, SPK[B.prize.k][2]); n.anchor.set(0.5); n.position.set(105, 80); content.addChild(n); }
-      content.y = -40; content.scale.set(0); B.c.addChildAt(content, 1);
+      content.y = -40; content.scale.set(0); B.c.addChild(content);   // encima de la tapa
       if (!mine) { B.c.alpha = 0.75; }
       this.tw.push(dt => { if (B.c.destroyed) return false; const T0 = B.open += dt, sh = mine ? 0.4 : 0;
         if (T0 < sh) { B.c.rotation = Math.sin(T0 * 55) * 0.07 * (T0 / sh); return; }
         const v = T0 - sh; B.c.rotation = 0;
-        B.lid.y = -150 - 620 * v + 1500 * v * v; B.lid.x = (B.i - 1) * 260 * v; B.lid.rotation = (B.i - 1 || 1) * v * 6; B.lid.alpha = clamp01(1 - (v - 0.35) / 0.25);
+        B.lid.y = -150 - 620 * v + 1500 * v * v; B.lid.x = (B.i - 1 || 0.7) * 300 * v; B.lid.rotation = (B.i - 1 || 1) * v * 6; B.lid.alpha = clamp01(1 - (v - 0.35) / 0.25);
         const u = clamp01(v / 0.35); content.scale.set((mine ? 1 : 0.7) * backOut(u, 2.4)); content.y = -40 - 210 * backOut(u, 1.6);
         if (B.mouse && v > 0.35) { content.rotation = Math.sin(v * 14) * 0.12; content.y += Math.abs(Math.sin(v * 9)) * -24;
           // el ladrón se ríe y sale corriendo con el botín (a brincos, hacia la derecha)
@@ -360,7 +362,7 @@ export class Menus {
       openBox(B, true); SFX.whoosh();
       setTimeout(() => { if (this.screen !== 'tower' || this.tower !== R) return;
         if (B.mouse) { SFX.giggle?.(); msg.text = '¡UN RATÓN LADRÓN!\n¡SE LLEVÓ TU BOTÍN!'; msg.style.fill = '#FF8A7A'; R.loot = {}; drawLoot(); R.state = 'lost'; lootC.alpha = 0.5;
-          this.btn(T.back, () => { SFX.whoosh(); this.showSelect(); }, 0.8, W / 2 + 280, 1180, this.t + 0.5); }
+          this.btn(T.back, back, 0.8, W / 2 + 280, 1180, this.t + 0.5); }
         else { R.loot[B.prize.k] = (R.loot[B.prize.k] || 0) + B.prize.n; drawLoot(); SFX.star(Math.min(2, R.floor >> 1)); this.burst2(B.x, BY - 260);
           if (R.floor === FLOORS - 1) { msg.text = '¡LLEGASTE A LA CIMA!'; msg.style.fill = '#A8F06A'; cash(); }
           else { R.state = 'decide'; msg.text = R.floor === 0 ? '¿COBRAS O SUBES?\n(ARRIBA PUEDE HABER UN RATÓN)' : '¿COBRAS O SUBES?'; msg.style.fill = '#FFFFFF';
@@ -371,7 +373,7 @@ export class Menus {
     const killBtns = () => { for (const b of [R.bC, R.bS]) if (b && !b.destroyed) { this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(a => a.o !== b); b.destroy(); } R.bC = R.bS = null; };
     const cash = () => { killBtns(); R.state = 'cashed'; for (const k in R.loot) this.o.addSpell(k, R.loot[k]); SFX.win?.(); this.burst2(W / 2 + 280, 1390);
       msg.text = '¡BOTÍN COBRADO!'; msg.style.fill = '#A8F06A'; lootC.scale.set(1.12); this.tw.push(dt => { const s = lootC.scale.x - (lootC.scale.x - 1) * Math.min(1, dt * 6); lootC.scale.set(s); return Math.abs(s - 1) > 0.002; });
-      this.btn(T.back, () => { SFX.whoosh(); this.showSelect(); }, 0.8, W / 2 + 280, 1180, this.t + 0.6, true); };
+      this.btn(T.back, back, 0.8, W / 2 + 280, 1180, this.t + 0.6, true); };
     const up = () => { killBtns(); R.floor++; setFloorLook(); SFX.whoosh(); msg.text = '¡ELIGE UNA CAJA!'; msg.style.fill = '#FFFFFF';
       const y0 = catIt.y, y1 = 1330 - R.floor * 205; let v = 0; this.tw.push(dt => { v += dt; const u = clamp01(v / 0.45); catIt.y = y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * 90; catIt.x = fx0 + 225; return u < 1; });
       deal(); };
