@@ -378,7 +378,13 @@ export class Menus {
       const y0 = catIt.y, y1 = 1330 - R.floor * 205; let v = 0; this.tw.push(dt => { v += dt; const u = clamp01(v / 0.45); catIt.y = y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * 90; catIt.x = fx0 + 225; return u < 1; });
       deal(); };
     if (!used) setTimeout(() => { if (this.tower === R && this.screen === 'tower') deal(); }, 450);
-    else { fl[0].base.texture = T.floorOff; }
+    else { fl[0].base.texture = T.floorOff; lootC.alpha = 0; msg.y = 360;
+      // cajas cerradas (grises) con el reloj de la siguiente subida (a medianoche), como el contador de AB2
+      BX.forEach((x, i) => { const c = new Container(), body = new Sprite(T.box), lid = new Sprite(T.lid); body.anchor.set(0.5, 0.62); lid.anchor.set(0.5); lid.y = -150; body.scale.set(1 / 1.5 * 1.25); lid.scale.set(1 / 1.5 * 1.25);
+        c.addChild(body, lid); const lk = new Sprite(T.lock); lk.anchor.set(0.5); lk.scale.set(1 / 1.5); lk.y = -10; c.addChild(lk); body.tint = lid.tint = 0x9AA0B8; this.item(c, x, BY, 2.6 + i * 0.08); });
+      const tm = this.item(txt('', 64, '#FFFFFF'), W / 2 + 280, 1185, 2.8); let last = '';
+      this.tw.push(() => { if (tm.destroyed) return false; const d = new Date(), left = 86400 - (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds());
+        const v = `NUEVA SUBIDA EN ${Math.floor(left / 3600)}:${String(Math.floor(left / 60) % 60).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (v !== last) { last = v; tm.text = v; } }); }
   }
   burst2(x, y) { const ps = [];
     for (let i = 0; i < 14; i++) { const o = new Sprite(this.T.starSm), a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 500 + Math.random() * 600;
