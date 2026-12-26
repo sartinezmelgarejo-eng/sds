@@ -361,11 +361,16 @@ async function main() {
   // tutorial (como AB2): en el primer nivel, si nunca lo ha ganado, una manita enseña a jalar la resortera hacia atrás
   const handTex = canvasTex(120, 150, k => {
     k.lineJoin = 'round'; k.lineCap = 'round';
-    const glove = () => { k.beginPath(); k.moveTo(38, 70); k.lineTo(38, 22); k.arc(50, 22, 12, Math.PI, 0); k.lineTo(62, 62);
-      k.arcTo(98, 58, 100, 90, 18); k.lineTo(100, 108); k.quadraticCurveTo(100, 140, 66, 140); k.lineTo(52, 140); k.quadraticCurveTo(22, 140, 18, 104); k.lineTo(14, 86); k.quadraticCurveTo(12, 70, 26, 72); k.closePath(); };
+    // índice que señala: el dedo en la orilla izquierda (lado del índice), 3 nudillos de dedos doblados a la derecha y el pulgar doblado sobre la palma
+    // (antes el pulgar salía a la izquierda a la altura de los nudillos y el dedo quedaba al centro: parecía dedo medio)
+    const glove = () => { k.beginPath(); k.moveTo(30, 100); k.lineTo(30, 22); k.arc(43, 22, 13, Math.PI, 0); k.lineTo(56, 60);
+      k.arc(64, 62, 8.5, Math.PI, 0); k.arc(80, 64, 8.5, Math.PI, 0); k.arc(95, 68, 8, Math.PI, 0.25); k.lineTo(103, 108);
+      k.quadraticCurveTo(103, 140, 70, 140); k.lineTo(56, 140); k.quadraticCurveTo(30, 140, 30, 110); k.closePath(); };
     glove(); k.lineWidth = 12; k.strokeStyle = '#2A1F3D'; k.stroke(); k.fillStyle = '#FFFFFF'; k.fill();
-    k.strokeStyle = 'rgba(42,31,61,0.35)'; k.lineWidth = 4; [[62, 66, 62, 92], [80, 62, 80, 92]].forEach(([a, b, c, d]) => { k.beginPath(); k.moveTo(a, b); k.lineTo(c, d); k.stroke(); });
-    k.fillStyle = 'rgba(200,215,240,0.6)'; k.beginPath(); k.ellipse(84, 118, 12, 16, 0, 0, 7); k.fill();
+    k.strokeStyle = 'rgba(42,31,61,0.35)'; k.lineWidth = 4; [[72, 66, 72, 84], [88, 68, 88, 86]].forEach(([a, b, c, d]) => { k.beginPath(); k.moveTo(a, b); k.lineTo(c, d); k.stroke(); });
+    // pulgar doblado cruzando la palma
+    k.beginPath(); k.moveTo(36, 112); k.quadraticCurveTo(52, 92, 82, 96); k.lineWidth = 6; k.strokeStyle = '#2A1F3D'; k.stroke();
+    k.fillStyle = 'rgba(200,215,240,0.6)'; k.beginPath(); k.ellipse(86, 122, 11, 12, 0, 0, 7); k.fill();
   }, 2);
   const hand = new Sprite(handTex); hand.anchor.set(0.42, 0.1); hand.scale.set(0.9); hand.visible = false; front.addChild(hand);
   let tutT = 0, tutDone = false, readyIdle = 0, swapT = 0;
