@@ -146,6 +146,7 @@ export class Menus {
     this.dailyBtn(300, H - 128, 4.2);
     this.towerBtn(485, H - 110, 4.25);
     this.panicBtn(655, H - 110, 4.3);
+    this.questBtn(W - 300, H - 110, 4.35);
   }
 
   // ---------- selector de niveles ----------
@@ -230,6 +231,7 @@ export class Menus {
     const w2 = this.item(txt(foot, 46, '#A8F06A'), W / 2, 1400, 3.0); w2.alpha = 0.9;
     this.soundBtn(W - 110, H - 110, 3.0);
     this.panicBtn(W - 300, H - 110, 3.05);
+    this.questBtn(W - 490, H - 110, 3.1);
     // los gatos se asoman por la orilla de abajo a la izquierda, miran las casillas y se esconden (como los pájaros en el mapa de AB2);
     // si tocas uno, maúlla y da un brinquito
     this.o.cats.forEach((c, i) => {
@@ -466,6 +468,107 @@ export class Menus {
         const n = txt('×' + loot[k], 70, '#FFFFFF'); n.anchor.set(0.5); n.position.set(sp.x + 65, 55); row.addChild(n); });
       this.item(row, W / 2 - 640, 640, this.t + 0.2);
       this.btn(T.back, back, 0.8, W / 2 - 640, 1000, this.t + 0.6, true); P.res = {n: P.n, loot}; };
+  }
+  // ---------- MISIONES DEL DÍA (AB2 Daily Quests) ----------
+  // botón: portapapeles con palomitas; puntito rojo y latido si hay algo que cobrar
+  questBtn(x, y, d) {
+    const Q = this.o.getQuests?.(); if (!Q) return;
+    this.T.questBtn = this.T.questBtn || btnTex(150, 'green', (k, x, y, h) => { const w = h * 0.42, hh = h * 0.52;
+      k.save(); k.translate(x, y + h * 0.03); k.rotate(-0.08);
+      ART.rr(k, -w / 2, -hh / 2, w, hh, 10); k.fillStyle = '#B07A3C'; k.fill(); k.lineWidth = 6; k.strokeStyle = '#1F2240'; k.stroke();   // tabla
+      ART.rr(k, -w / 2 + 8, -hh / 2 + 12, w - 16, hh - 20, 6); k.fillStyle = '#FFFDF4'; k.fill(); k.lineWidth = 4; k.stroke();          // hoja
+      ART.rr(k, -w * 0.22, -hh / 2 - 10, w * 0.44, 22, 8); k.fillStyle = '#C9D2E8'; k.fill(); k.lineWidth = 5; k.stroke();            // clip
+      k.lineCap = k.lineJoin = 'round';
+      for (let i = 0; i < 3; i++) { const ly = -hh / 2 + 34 + i * 22; k.beginPath(); k.moveTo(-w / 2 + 20, ly); k.lineTo(-w / 2 + 28, ly + 7); k.lineTo(-w / 2 + 40, ly - 7); k.lineWidth = 5; k.strokeStyle = i < 2 ? '#3C9A1C' : '#C3C8DA'; k.stroke();
+        k.beginPath(); k.moveTo(-w / 2 + 50, ly); k.lineTo(w / 2 - 18, ly); k.lineWidth = 5; k.strokeStyle = '#8A90AA'; k.stroke(); }
+      k.restore(); });
+    const b = this.btn(this.T.questBtn, () => { SFX.whoosh(); this.showQuests(this.screen); }, 0.6, x, y, d, Q.ready > 0);
+    if (Q.ready > 0) this.newDot(b);
+    else { const left = Q.list.filter(o => !o.done).length; if (left) { const g = new Graphics().roundRect(-44, -26, 88, 52, 26).fill(0x1F2240), t = txt(`${3 - left}/3`, 36, '#FFFFFF', 0.12); t.anchor.set(0.5); g.addChild(t); g.position.set(0, 92); b.addChild(g); } }
+    return b;
+  }
+  showQuests(from = this.questFrom || 'select') {
+    this.questFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : this.showSelect(); };
+    this.clear(); this.screen = 'quests'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
+    const S = this.o, T = this.T, I = S.questIcons || {};
+    const RW = {yarn: ['yarnTex', 0.42], bal: ['balloonTex', 0.4], chi: ['chiliTex', 0.4], ice: ['blizTex', 0.42], paw: ['pawTex', 0.4], fur: ['furTex', 0.44]};
+    T.qRow = T.qRow || tex(1500, 250, k => ART.button(k, 10, 10, 1480, 210, '#FFF0C8', '#E7B868'), 1.5);
+    T.qRowOk = T.qRowOk || tex(1500, 250, k => ART.button(k, 10, 10, 1480, 210, '#D8F5B8', '#7CC24A'), 1.5);
+    T.qRowDone = T.qRowDone || tex(1500, 250, k => ART.button(k, 10, 10, 1480, 210, '#C9CEDF', '#8A90AA'), 1.5);
+    T.qCobrar = T.qCobrar || tex(400, 190, k => ART.button(k, 10, 10, 380, 150, '#A6EA62', '#3C9A1C', (k2, x, y, h) => ART.strokedText(k2, '¡COBRAR!', x, y + 5, h * 0.36)), 1.5);
+    T.qAbrir = T.qAbrir || tex(400, 190, k => ART.button(k, 10, 10, 380, 150, '#FFD860', '#E8861A', (k2, x, y, h) => ART.strokedText(k2, '¡ABRIR!', x, y + 5, h * 0.38)), 1.5);
+    T.qPow = T.qPow || tex(120, 120, k => { k.translate(60, 60); k.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 24 : 52; k.lineTo(Math.cos(a) * r, Math.sin(a) * r); } k.closePath();
+      k.fillStyle = ART.lin(k, 0, -52, 0, 52, [[0, '#FFF27A'], [1, '#FF8A1F']]); k.fill(); k.lineJoin = 'round'; k.lineWidth = 7; k.strokeStyle = '#1F2240'; k.stroke(); ART.strokedText(k, '!', 0, 4, 46); }, 1.5);
+    T.qGift = T.qGift || tex(300, 280, k => { ART.cardboard(k, 30, 70, 240, 190, {seed: 9, label: false}); k.fillStyle = '#E5341E'; k.fillRect(132, 70, 36, 190); k.lineWidth = 5; k.strokeStyle = '#7A1010'; k.strokeRect(132, 70, 36, 190); }, 1.5);
+    T.qGiftLid = T.qGiftLid || tex(320, 160, k => { ART.rr(k, 20, 60, 280, 60, 14); k.fillStyle = ART.lin(k, 0, 60, 0, 120, [[0, '#F2C98C'], [1, '#B98048']]); k.fill(); k.lineWidth = 8; k.strokeStyle = '#5A3818'; k.stroke();
+      k.fillStyle = '#E5341E'; k.fillRect(142, 60, 36, 60); k.lineJoin = 'round';
+      for (const s of [-1, 1]) { k.beginPath(); k.ellipse(160 + s * 44, 38, 44, 26, s * 0.35, 0, 7); k.fillStyle = '#FF5A3C'; k.fill(); k.lineWidth = 7; k.strokeStyle = '#7A1010'; k.stroke(); }
+      k.beginPath(); k.arc(160, 48, 18, 0, 7); k.fillStyle = '#E5341E'; k.fill(); k.stroke(); }, 1.5);
+    this.item(txt('MISIONES DEL DÍA', 112, '#A8F06A'), W / 2, 150, 2.3, 'drop');
+    this.btn(T.back, back, 0.62, 110, 110, 2.3);
+    let Q = S.getQuests();
+    const icon = o => { const c = new Container(), disc = new Graphics().circle(0, 6, 78).fill(0x1F2240).circle(0, 0, 78).fill(0x3B4296).stroke({color: 0x1F2240, width: 8}); c.addChild(disc);
+      const put = (t, h, x = 0, y = 0, r = 0) => { const sp = new Sprite(t); sp.anchor.set(0.5); sp.scale.set(h / Math.max(t.width, t.height)); sp.position.set(x, y); sp.rotation = r; c.addChild(sp); return sp; };
+      if (o.k === 'cat') { const ct = S.cats[['mako', 'omi', 'miu'].indexOf(o.cat)]; const sp = new Sprite(ct.tex); sp.anchor.set(ct.ax, ct.ay); sp.scale.set(128 / ct.tex.height); sp.y = 10; c.addChild(sp); }
+      else if (o.k === 'win') put(T.tuna, 118, 0, 4, 0.1);
+      else if (o.k === 'star3') { put(T.starOn, 62, -44, 14, -0.2); put(T.starOn, 62, 44, 14, 0.2); put(T.starOn, 78, 0, -14); }
+      else if (o.k === 'power') put(T.qPow, 120);
+      else if (I[o.k]) put(I[o.k], o.k === 'mice' ? 118 : 112, 0, o.k === 'mice' ? 4 : 0, o.k === 'mice' ? 0 : 0.08);
+      return c; };
+    const rewardRow = (rw, sc = 1) => { const c = new Container(), ks = Object.keys(rw);
+      ks.forEach((k, i) => { const t = S[RW[k][0]]; if (!t) return; const sp = new Sprite(t); sp.anchor.set(0.5); sp.scale.set(RW[k][1] * sc); sp.x = (i - (ks.length - 1) / 2) * 175 * sc - 30 * sc; c.addChild(sp);
+        const n = txt('×' + rw[k], 50 * sc, '#FFFFFF'); n.anchor.set(0, 0.5); n.position.set(sp.x + 40 * sc, 14 * sc); c.addChild(n); }); return c; };
+    const rows = [];
+    Q.list.forEach((o, i) => { const y = 430 + i * 262, c = new Container(), d = 2.45 + i * 0.1;
+      const bg = new Sprite(o.claimed ? T.qRowDone : o.done ? T.qRowOk : T.qRow); bg.anchor.set(0.5, 0.46); bg.scale.set(1 / 1.5); c.addChild(bg);
+      const ic = icon(o); ic.x = -615; c.addChild(ic);
+      const t = txt(o.txt, 58, '#FFFFFF'); t.anchor.set(0, 0.5); t.position.set(-500, -36); if (t.width > 640) t.scale.set(640 / t.width); c.addChild(t);
+      // barra de avance con "p/n"
+      const BW = 640, bar = new Graphics(), u = Math.min(1, o.p / o.n);
+      bar.roundRect(-500, 22, BW, 50, 25).fill(0x1F2240).roundRect(-494, 28, Math.max(38, (BW - 12) * u), 38, 19).fill(o.done ? 0x4CC22A : 0xFFC93C).roundRect(-488, 31, Math.max(26, (BW - 24) * u), 12, 6).fill({color: 0xFFFFFF, alpha: 0.35});
+      if (!u) bar.alpha = 0.85; c.addChild(bar);
+      const pt = txt(`${o.p}/${o.n}`, 38, '#FFFFFF', 0.2); pt.anchor.set(0.5); pt.position.set(-500 + BW / 2, 48); c.addChild(pt);
+      // premio de la misión (a la derecha)
+      const rwBg = new Graphics().roundRect(-125, -72, 250, 144, 40).fill({color: 0x1F2240, alpha: 0.14}); rwBg.x = 255; c.addChild(rwBg);
+      const rw = rewardRow(o.rw, 1.25); rw.position.set(255, 0); c.addChild(rw); if (o.claimed) rw.alpha = 0.45;
+      const R = {o, c, bg, rw, i, y};
+      if (o.claimed) { const ck = new Sprite(T.check); ck.anchor.set(0.5); ck.scale.set(1 / 1.5 * 1.4); ck.position.set(560, 0); c.addChild(ck); }
+      else if (!o.done) { const lk = txt('EN CURSO', 40, '#C9D2FF', 0.2); lk.anchor.set(0.5); lk.position.set(560, 0); c.addChild(lk); }
+      this.item(c, W / 2, y, d, 'pop', 1, {});
+      if (o.done && !o.claimed) R.b = this.btn(T.qCobrar, () => claim(R), 0.52, W / 2 + 570, y, d + 0.25, true);
+      rows.push(R); });
+    // caja de bono: se abre cuando cobraste las 3
+    const by = 1235, gift = new Container(), gb = new Sprite(T.qGift), gl = new Sprite(T.qGiftLid); gb.anchor.set(0.5, 0.6); gl.anchor.set(0.5, 0.55); gb.scale.set(1 / 1.5 * 0.82); gl.scale.set(1 / 1.5 * 0.82); gl.y = -100; gift.addChild(gb, gl);
+    this.item(gift, W / 2 - 560, by, 2.8, 'pop', 1, {});
+    const gT = this.item(txt('', 54, '#FFE27A'), W / 2 - 90, by - 40, 2.85); const brw = rewardRow(Q.bonus.rw, 1.05); this.item(brw, W / 2 - 90, by + 60, 2.9);
+    const setGift = () => { Q = S.getQuests(); const B = Q.bonus;
+      gT.text = B.claimed ? '¡BONO COBRADO!' : B.ready ? '¡CAJA DE BONO LISTA!' : `COBRA LAS 3 MISIONES (${Q.list.filter(o => o.claimed).length}/3)`; gT.style.fill = B.claimed ? '#A8F06A' : B.ready ? '#FFE27A' : '#C9D2FF';
+      brw.alpha = B.claimed ? 0.45 : 1; gift.alpha = B.ready || B.claimed ? 1 : 0.7; gb.tint = gl.tint = B.ready || B.claimed ? 0xFFFFFF : 0x9AA0B8;
+      if (B.ready && !B.claimed && !this.qOpenB) this.qOpenB = this.btn(T.qAbrir, () => openGift(), 0.6, W / 2 + 560, by, this.t + 0.3, true); };
+    this.qOpenB = null; if (Q.bonus.claimed) { gl.y = -100; gl.alpha = 0; }
+    setGift();
+    // la caja se mece (y tiembla más cuando está lista)
+    this.tw.push(dt => { if (gift.destroyed) return false; const B = Q.bonus; if (B.claimed) { gift.rotation = 0; return; } const amp = B.ready ? 0.06 : 0.015, f = B.ready ? 9 : 2.5;
+      gift.rotation = Math.sin(this.t * f) * amp * (B.ready ? (Math.sin(this.t * 1.7) > 0.3 ? 1 : 0.2) : 1); });
+    this.countdown('NUEVAS MISIONES EN', W / 2, 1430, 3.0).alpha = 0.85;
+    const killB = b => { if (!b || b.destroyed) return; this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(a => a.o !== b); b.destroy(); };
+    const addGain = rw => { this.gain = this.gain || {}; for (const k in rw) this.gain[k] = (this.gain[k] || 0) + rw[k]; };
+    const claim = R => { const rw = S.claimQuest(R.i); if (!rw) return; killB(R.b); R.b = null; addGain(rw);
+      SFX.win?.(); this.burst2(W / 2 + 255, R.y); R.bg.texture = T.qRowDone; R.rw.alpha = 0.45;
+      // los premios saltan con "+n" verde y la palomita cae como sello
+      Object.keys(rw).forEach((k, j) => this.item(txt('+' + rw[k], 64, '#A8F06A'), W / 2 + 255 + j * 150, R.y - 80, this.t + 0.05 + j * 0.1, 'drop'));
+      const ck = new Sprite(T.check); ck.anchor.set(0.5); ck.position.set(560, 0); R.c.addChild(ck); let v = 0; ck.scale.set(0);
+      this.tw.push(dt => { if (ck.destroyed) return false; v += dt; const u = clamp01(v / 0.3); ck.scale.set(1 / 1.5 * 1.4 * (1 + (1 - u) * 1.3)); ck.rotation = (1 - u) * 0.6; if (u >= 1 && !ck.thud) { ck.thud = 1; SFX.pop(); } return u < 1; });
+      setGift(); };
+    const openGift = () => { const rw = S.claimQuest(-1); if (!rw) return; killB(this.qOpenB); this.qOpenB = null; addGain(rw); SFX.whoosh(); setTimeout(() => SFX.canOpen?.(), 200);
+      let v = 0; const got = rewardRow(rw, 1.1); got.position.set(0, -90); got.scale.set(0); gift.addChild(got);
+      this.tw.push(dt => { if (gift.destroyed) return false; v += dt; const sh = 0.35;
+        if (v < sh) { gift.rotation = Math.sin(v * 60) * 0.08 * (v / sh); return true; }
+        const w = v - sh; gift.rotation = 0; gl.y = -100 - 700 * w + 1600 * w * w; gl.x = 260 * w; gl.rotation = w * 5; gl.alpha = clamp01(1 - (w - 0.35) / 0.25);
+        const u = clamp01(w / 0.4); got.scale.set(backOut(u, 2.2)); got.y = -90 - 70 * backOut(u, 1.5);
+        if (w > 0.15 && !got.fx) { got.fx = 1; SFX.fanfare?.(); this.burst2(W / 2 - 560, by - 200); }
+        return w < 1.2; });
+      setGift(); };
   }
   sparkAt(x, y) { const ps = [];
     for (let i = 0; i < 5; i++) { const o = new Sprite(this.T.starSm), a = Math.random() * Math.PI * 2, v = 300 + Math.random() * 400; o.anchor.set(0.5); o.position.set(x, y); o.scale.set(0.4 + Math.random() * 0.4); this.box.addChild(o); ps.push({o, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 200, life: 0.45}); }
