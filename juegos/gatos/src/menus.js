@@ -501,7 +501,7 @@ export class Menus {
   // ---------- MISIONES DEL DÍA (AB2 Daily Quests) ----------
   // botón: portapapeles con palomitas; puntito rojo y latido si hay algo que cobrar
   questBtn(x, y, d) {
-    const Q = this.o.getQuests?.(); if (!Q) return;
+    const Q = this.o.getQuests?.(); if (!Q) return; const Wk = this.o.getWeek?.(), wReady = Wk ? Wk.ready : 0;
     this.T.questBtn = this.T.questBtn || btnTex(150, 'green', (k, x, y, h) => { const w = h * 0.42, hh = h * 0.52;
       k.save(); k.translate(x, y + h * 0.03); k.rotate(-0.08);
       ART.rr(k, -w / 2, -hh / 2, w, hh, 10); k.fillStyle = '#B07A3C'; k.fill(); k.lineWidth = 6; k.strokeStyle = '#1F2240'; k.stroke();   // tabla
@@ -511,8 +511,8 @@ export class Menus {
       for (let i = 0; i < 3; i++) { const ly = -hh / 2 + 34 + i * 22; k.beginPath(); k.moveTo(-w / 2 + 20, ly); k.lineTo(-w / 2 + 28, ly + 7); k.lineTo(-w / 2 + 40, ly - 7); k.lineWidth = 5; k.strokeStyle = i < 2 ? '#3C9A1C' : '#C3C8DA'; k.stroke();
         k.beginPath(); k.moveTo(-w / 2 + 50, ly); k.lineTo(w / 2 - 18, ly); k.lineWidth = 5; k.strokeStyle = '#8A90AA'; k.stroke(); }
       k.restore(); });
-    const b = this.btn(this.T.questBtn, () => { SFX.whoosh(); this.showQuests(this.screen); }, 0.6, x, y, d, Q.ready > 0);
-    if (Q.ready > 0) this.newDot(b);
+    const b = this.btn(this.T.questBtn, () => { SFX.whoosh(); this.showQuests(this.screen, Q.ready > 0 || !wReady ? 'day' : 'week'); }, 0.6, x, y, d, Q.ready + wReady > 0);
+    if (Q.ready + wReady > 0) this.newDot(b);
     else { const left = Q.list.filter(o => !o.done).length; if (left) { const g = new Graphics().roundRect(-44, -26, 88, 52, 26).fill(0x1F2240), t = txt(`${3 - left}/3`, 36, '#FFFFFF', 0.12); t.anchor.set(0.5); g.addChild(t); g.position.set(0, 92); b.addChild(g); } }
     return b;
   }
@@ -539,8 +539,8 @@ export class Menus {
         const t = txt(String(new Date().getDate()), 48, '#E8433A'); t.anchor.set(0.5); t.position.set(2, 18); t.rotation = -0.08; c.addChild(t); }
       else if (I[o.k]) put(I[o.k], o.k === 'mice' ? 118 : 112, 0, o.k === 'mice' ? 4 : 0, o.k === 'mice' ? 0 : 0.08);
     return c; }
-  showQuests(from = this.questFrom || 'select') {
-    this.questFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : this.showSelect(); };
+  showQuests(from = this.questFrom || 'select', tab = this.qTab || 'day') {
+    this.questFrom = from; this.qTab = tab; const wk = tab === 'week' && !!this.o.getWeek, getQ = wk ? () => this.o.getWeek() : () => this.o.getQuests(), claimQ = wk ? i => this.o.claimWeek(i) : i => this.o.claimQuest(i); const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : this.showSelect(); };
     this.clear(); this.screen = 'quests'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
     const S = this.o, T = this.T, I = S.questIcons || {};
     const RW = {yarn: ['yarnTex', 0.42], bal: ['balloonTex', 0.4], chi: ['chiliTex', 0.4], ice: ['blizTex', 0.42], paw: ['pawTex', 0.4], fur: ['furTex', 0.44]};
@@ -554,9 +554,17 @@ export class Menus {
       k.fillStyle = '#E5341E'; k.fillRect(142, 60, 36, 60); k.lineJoin = 'round';
       for (const s of [-1, 1]) { k.beginPath(); k.ellipse(160 + s * 44, 38, 44, 26, s * 0.35, 0, 7); k.fillStyle = '#FF5A3C'; k.fill(); k.lineWidth = 7; k.strokeStyle = '#7A1010'; k.stroke(); }
       k.beginPath(); k.arc(160, 48, 18, 0, 7); k.fillStyle = '#E5341E'; k.fill(); k.stroke(); }, 1.5);
-    this.item(txt('MISIONES DEL DÍA', 112, '#A8F06A'), W / 2, 150, 2.3, 'drop');
     this.btn(T.back, back, 0.62, 110, 110, 2.3);
-    let Q = S.getQuests();
+    let Q = getQ();
+    // pestañas DEL DÍA / DE LA SEMANA (AB2: pestañas gorditas arriba; la activa brilla, la otra con puntito si tiene algo que cobrar)
+    if (this.o.getWeek) { const tabT = (on, w) => tex(620, 170, k => ART.button(k, 10, 10, 600, 130, on ? (w ? '#E3A8FF' : '#A6EA62') : '#8E95B8', on ? (w ? '#7A34B8' : '#3C9A1C') : '#4A5078'), 1.5);
+      T.qTab = T.qTab || [tabT(0, 0), tabT(1, 0), tabT(0, 1), tabT(1, 1)];
+      [['day', 'DEL DÍA', -330], ['week', 'DE LA SEMANA', 330]].forEach(([k, lb, dx]) => { const on = k === tab, c = new Container(), bg = new Sprite(T.qTab[(k === 'week' ? 2 : 0) + (on ? 1 : 0)]); bg.anchor.set(0.5, 0.5); bg.scale.set(1 / 1.5); c.addChild(bg);
+        const t = txt(lb, on ? 66 : 56, on ? '#FFFFFF' : '#D6DAF0'); t.anchor.set(0.5); t.y = -6; c.addChild(t);
+        if (k === 'week') { const cf = new Sprite(this.chestTex()[0]); cf.anchor.set(0.5); cf.scale.set(1 / 1.5 * 0.3); cf.position.set(-232, -8); c.addChild(cf); t.x = 34; }
+        if (!on) { c.alpha = 0.92; const oq = k === 'week' ? this.o.getWeek() : this.o.getQuests(); if (oq.ready > 0) { const dot = this.newDot(c); dot.position.set(270, -50); } this.press(c, () => { SFX.whoosh(); this.showQuests(from, k); }); }
+        this.item(c, W / 2 + dx, 150, 2.3 + (on ? 0 : 0.05), on ? 'drop' : 'pop', on ? 1.04 : 0.9); }); }
+    else this.item(txt('MISIONES DEL DÍA', 112, '#A8F06A'), W / 2, 150, 2.3, 'drop');
     const icon = o => this.questIcon(o);
     const rewardRow = (rw, sc = 1) => { const c = new Container(), ks = Object.keys(rw);
       ks.forEach((k, i) => { const t = S[RW[k][0]]; if (!t) return; const sp = new Sprite(t); sp.anchor.set(0.5); sp.scale.set(RW[k][1] * sc); sp.x = (i - (ks.length - 1) / 2) * 175 * sc - 30 * sc; c.addChild(sp);
@@ -572,8 +580,8 @@ export class Menus {
       if (!u) bar.alpha = 0.85; c.addChild(bar);
       const pt = txt(`${o.p}/${o.n}`, 38, '#FFFFFF', 0.2); pt.anchor.set(0.5); pt.position.set(-500 + BW / 2, 48); c.addChild(pt);
       // premio de la misión (a la derecha)
-      const rwBg = new Graphics().roundRect(-125, -72, 250, 144, 40).fill({color: 0x1F2240, alpha: 0.14}); rwBg.x = 255; c.addChild(rwBg);
-      const rw = rewardRow(o.rw, 1.25); rw.position.set(255, 0); c.addChild(rw); if (o.claimed) rw.alpha = 0.45;
+      const two = Object.keys(o.rw).length > 1, rwBg = new Graphics().roundRect(two ? -150 : -125, -72, two ? 300 : 250, 144, 40).fill({color: 0x1F2240, alpha: 0.14}); rwBg.x = 255; c.addChild(rwBg);
+      const rw = rewardRow(o.rw, two ? 0.88 : 1.25); rw.position.set(two ? 268 : 255, 0); c.addChild(rw); if (o.claimed) rw.alpha = 0.45;
       const R = {o, c, bg, rw, i, y};
       if (o.claimed) { const ck = new Sprite(T.check); ck.anchor.set(0.5); ck.scale.set(1 / 1.5 * 1.4); ck.position.set(560, 0); c.addChild(ck); }
       else if (!o.done) { const lk = txt('EN CURSO', 40, '#C9D2FF', 0.2); lk.anchor.set(0.5); lk.position.set(560, 0); c.addChild(lk); }
@@ -581,38 +589,65 @@ export class Menus {
       if (o.done && !o.claimed) R.b = this.btn(T.qCobrar, () => claim(R), 0.52, W / 2 + 570, y, d + 0.25, true);
       rows.push(R); });
     // caja de bono: se abre cuando cobraste las 3
-    const by = 1235, gift = new Container(), gb = new Sprite(T.qGift), gl = new Sprite(T.qGiftLid); gb.anchor.set(0.5, 0.6); gl.anchor.set(0.5, 0.55); gb.scale.set(1 / 1.5 * 0.82); gl.scale.set(1 / 1.5 * 0.82); gl.y = -100; gift.addChild(gb, gl);
+    const by = 1235, CH = wk ? this.chestTex() : null, gift = new Container(), gb = new Sprite(wk ? CH[0] : T.qGift), gl = new Sprite(wk ? CH[1] : T.qGiftLid); gb.anchor.set(0.5, 0.6); gl.anchor.set(wk ? 0.075 : 0.5, wk ? 0.86 : 0.55);
+    gb.scale.set(1 / 1.5 * (wk ? 0.9 : 0.82)); gl.scale.set(1 / 1.5 * (wk ? 0.9 : 0.82)); gl.y = wk ? -80 : -100; const glY = gl.y; if (wk) gl.x = -(0.5 - 0.075) * gl.width;
+    if (wk) { const glow = new Sprite(CH[2]); glow.anchor.set(0.5); glow.blendMode = 'add'; glow.y = -60; glow.alpha = 0; gift.addChild(glow); gift.glow = glow; }
+    gift.addChild(gb, gl); if (wk && Q.bonus.claimed) { gl.rotation = -1.75; gl.alpha = 1; }
     this.item(gift, W / 2 - 560, by, 2.8, 'pop', 1, {});
-    const gT = this.item(txt('', 54, '#FFE27A'), W / 2 - 90, by - 40, 2.85); const brw = rewardRow(Q.bonus.rw, 1.05); this.item(brw, W / 2 - 90, by + 60, 2.9);
-    const setGift = () => { Q = S.getQuests(); const B = Q.bonus;
-      gT.text = B.claimed ? '¡BONO COBRADO!' : B.ready ? '¡CAJA DE BONO LISTA!' : `COBRA LAS 3 MISIONES (${Q.list.filter(o => o.claimed).length}/3)`; gT.style.fill = B.claimed ? '#A8F06A' : B.ready ? '#FFE27A' : '#C9D2FF';
+    const gT = this.item(txt('', 54, '#FFE27A'), W / 2 - 90, by - 40, 2.85); const brw = rewardRow(Q.bonus.rw, wk ? 0.72 : 1.05); this.item(brw, wk ? W / 2 + 10 : W / 2 - 90, by + 60, 2.9);
+    const setGift = () => { Q = getQ(); const B = Q.bonus;
+      gT.text = B.claimed ? (wk ? '¡COFRE ABIERTO!' : '¡BONO COBRADO!') : B.ready ? (wk ? '¡COFRE DE LA SEMANA LISTO!' : '¡CAJA DE BONO LISTA!') : `COBRA LAS 3 MISIONES (${Q.list.filter(o => o.claimed).length}/3)`; gT.style.fill = B.claimed ? '#A8F06A' : B.ready ? '#FFE27A' : '#C9D2FF';
       brw.alpha = B.claimed ? 0.45 : 1; gift.alpha = B.ready || B.claimed ? 1 : 0.7; gb.tint = gl.tint = B.ready || B.claimed ? 0xFFFFFF : 0x9AA0B8;
       if (B.ready && !B.claimed && !this.qOpenB) this.qOpenB = this.btn(T.qAbrir, () => openGift(), 0.6, W / 2 + 560, by, this.t + 0.3, true); };
-    this.qOpenB = null; if (Q.bonus.claimed) { gl.y = -100; gl.alpha = 0; }
+    this.qOpenB = null; if (Q.bonus.claimed && !wk) { gl.alpha = 0; }
     setGift();
     // la caja se mece (y tiembla más cuando está lista)
     this.tw.push(dt => { if (gift.destroyed) return false; const B = Q.bonus; if (B.claimed) { gift.rotation = 0; return; } const amp = B.ready ? 0.06 : 0.015, f = B.ready ? 9 : 2.5;
-      gift.rotation = Math.sin(this.t * f) * amp * (B.ready ? (Math.sin(this.t * 1.7) > 0.3 ? 1 : 0.2) : 1); });
-    this.countdown('NUEVAS MISIONES EN', W / 2, 1430, 3.0).alpha = 0.85;
+      gift.rotation = Math.sin(this.t * f) * amp * (B.ready ? (Math.sin(this.t * 1.7) > 0.3 ? 1 : 0.2) : 1);
+      if (gift.glow) gift.glow.alpha = B.ready ? 0.45 + 0.25 * Math.sin(this.t * 4) : 0; if (wk && B.ready && !gl.op) gl.y = glY - Math.max(0, Math.sin(this.t * 9)) * 6 * (Math.sin(this.t * 1.7) > 0.3 ? 1 : 0); });
+    if (wk) { const end = Date.now() + Q.left * 1000, tm = this.item(txt('', 64, '#FFFFFF'), W / 2, 1430, 3.0); tm.alpha = 0.85; let last = '';
+      this.tw.push(() => { if (tm.destroyed) return false; const l = Math.max(0, Math.round((end - Date.now()) / 1000)), dd = Math.floor(l / 86400), hh = Math.floor(l / 3600) % 24;
+        const v = `NUEVAS EN ${dd ? dd + (dd > 1 ? ' DÍAS ' : ' DÍA ') : ''}${hh}:${String(Math.floor(l / 60) % 60).padStart(2, '0')}:${String(l % 60).padStart(2, '0')}`; if (v !== last) { last = v; tm.text = v; } }); }
+    else this.countdown('NUEVAS MISIONES EN', W / 2, 1430, 3.0).alpha = 0.85;
     const killB = b => { if (!b || b.destroyed) return; this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(a => a.o !== b); b.destroy(); };
     const addGain = rw => { this.gain = this.gain || {}; for (const k in rw) this.gain[k] = (this.gain[k] || 0) + rw[k]; };
-    const claim = R => { const rw = S.claimQuest(R.i); if (!rw) return; killB(R.b); R.b = null; addGain(rw);
+    const claim = R => { const rw = claimQ(R.i); if (!rw) return; killB(R.b); R.b = null; addGain(rw);
       SFX.win?.(); this.burst2(W / 2 + 255, R.y); R.bg.texture = T.qRowDone; R.rw.alpha = 0.45;
       // los premios saltan con "+n" verde y la palomita cae como sello
       Object.keys(rw).forEach((k, j) => this.item(txt('+' + rw[k], 64, '#A8F06A'), W / 2 + 255 + j * 150, R.y - 80, this.t + 0.05 + j * 0.1, 'drop'));
       const ck = new Sprite(T.check); ck.anchor.set(0.5); ck.position.set(560, 0); R.c.addChild(ck); let v = 0; ck.scale.set(0);
       this.tw.push(dt => { if (ck.destroyed) return false; v += dt; const u = clamp01(v / 0.3); ck.scale.set(1 / 1.5 * 1.4 * (1 + (1 - u) * 1.3)); ck.rotation = (1 - u) * 0.6; if (u >= 1 && !ck.thud) { ck.thud = 1; SFX.pop(); } return u < 1; });
       setGift(); };
-    const openGift = () => { const rw = S.claimQuest(-1); if (!rw) return; killB(this.qOpenB); this.qOpenB = null; addGain(rw); SFX.whoosh(); setTimeout(() => SFX.canOpen?.(), 200);
+    const openGift = () => { const rw = claimQ(-1); gl.op = 1; if (!rw) return; killB(this.qOpenB); this.qOpenB = null; addGain(rw); SFX.whoosh(); setTimeout(() => SFX.canOpen?.(), 200);
       let v = 0; const got = rewardRow(rw, 1.1); got.position.set(0, -90); got.scale.set(0); gift.addChild(got);
       this.tw.push(dt => { if (gift.destroyed) return false; v += dt; const sh = 0.35;
         if (v < sh) { gift.rotation = Math.sin(v * 60) * 0.08 * (v / sh); return true; }
-        const w = v - sh; gift.rotation = 0; gl.y = -100 - 700 * w + 1600 * w * w; gl.x = 260 * w; gl.rotation = w * 5; gl.alpha = clamp01(1 - (w - 0.35) / 0.25);
-        const u = clamp01(w / 0.4); got.scale.set(backOut(u, 2.2)); got.y = -90 - 70 * backOut(u, 1.5);
-        if (w > 0.15 && !got.fx) { got.fx = 1; SFX.fanfare?.(); this.burst2(W / 2 - 560, by - 200); }
+        const w = v - sh; gift.rotation = 0; if (wk) { gl.rotation = -1.75 * backOut(clamp01(w / 0.3), 2.4); gift.scale.set(1 + 0.12 * Math.sin(clamp01(w / 0.25) * Math.PI)); } else { gl.y = glY - 700 * w + 1600 * w * w; gl.x = 260 * w; gl.rotation = w * 5; gl.alpha = clamp01(1 - (w - 0.35) / 0.25); }
+        const u = clamp01((w - (wk ? 0.12 : 0)) / 0.4); got.scale.set(Math.max(0.001, backOut(u, 2.2)) * (wk ? 0.62 : 1)); got.y = (wk ? -60 : -90) - 70 * backOut(u, 1.5); if (wk) got.x = 170 * backOut(u, 1.2);
+        if (w > 0.15 && !got.fx) { got.fx = 1; SFX.fanfare?.(); this.burst2(W / 2 - 560, by - 200); if (wk) { setTimeout(() => this.burst2(W / 2 - 560, by - 160), 160); setTimeout(() => SFX.star?.(3), 260); } }
+        if (gift.glow) gift.glow.alpha = Math.max(gift.glow.alpha, clamp01(1 - w / 1.2) * 1.2);
         return w < 1.2; });
       setGift(); };
   }
+  // cofre de la semana: madera con herrajes dorados, tapa curva aparte (salta al abrir) y resplandor aditivo
+  chestTex() { const T = this.T; if (T.chest) return T.chest;
+    const band = (k, x, y, w, h) => { k.fillStyle = ART.lin(k, x, y, x, y + h, [[0, '#FFE58A'], [0.5, '#E8A92A'], [1, '#9A5E10']]); k.fillRect(x, y, w, h); k.lineWidth = 4; k.strokeStyle = '#4A2A08'; k.strokeRect(x, y, w, h); };
+    const body = tex(320, 250, k => { k.lineJoin = 'round';
+      ART.rr(k, 24, 40, 272, 190, 18); k.fillStyle = ART.lin(k, 0, 40, 0, 230, [[0, '#B4682E'], [1, '#6A3410']]); k.fill(); k.lineWidth = 9; k.strokeStyle = '#3A1C06'; k.stroke();
+      k.strokeStyle = 'rgba(58,28,6,0.45)'; k.lineWidth = 4; for (const y of [92, 146, 196]) { k.beginPath(); k.moveTo(34, y); k.lineTo(286, y); k.stroke(); }
+      band(k, 60, 40, 34, 190); band(k, 226, 40, 34, 190); band(k, 24, 40, 272, 22);
+      ART.rr(k, 132, 52, 56, 70, 12); k.fillStyle = ART.lin(k, 0, 52, 0, 122, [[0, '#FFF0A8'], [1, '#C9861A']]); k.fill(); k.lineWidth = 6; k.strokeStyle = '#4A2A08'; k.stroke();
+      k.fillStyle = '#3A1C06'; k.beginPath(); k.arc(160, 80, 9, 0, 7); k.fill(); k.fillRect(156, 82, 8, 22);
+      k.fillStyle = 'rgba(255,255,255,0.18)'; ART.rr(k, 36, 66, 248, 18, 9); k.fill(); }, 1.5);
+    const lid = tex(320, 170, k => { k.lineJoin = 'round';
+      k.beginPath(); k.moveTo(24, 150); k.lineTo(24, 90); k.bezierCurveTo(24, 20, 296, 20, 296, 90); k.lineTo(296, 150); k.closePath();
+      k.fillStyle = ART.lin(k, 0, 30, 0, 150, [[0, '#D08240'], [1, '#7A3E14']]); k.fill(); k.lineWidth = 9; k.strokeStyle = '#3A1C06'; k.stroke();
+      k.save(); k.clip(); band(k, 60, 0, 34, 160); band(k, 226, 0, 34, 160); band(k, 20, 128, 280, 22); k.restore();
+      k.beginPath(); k.moveTo(24, 150); k.lineTo(24, 90); k.bezierCurveTo(24, 20, 296, 20, 296, 90); k.lineTo(296, 150); k.closePath(); k.lineWidth = 9; k.strokeStyle = '#3A1C06'; k.stroke();
+      k.fillStyle = 'rgba(255,255,255,0.22)'; k.beginPath(); k.ellipse(130, 58, 80, 14, -0.08, 0, 7); k.fill(); }, 1.5);
+    const glow = tex(360, 360, k => { const g = k.createRadialGradient(180, 180, 10, 180, 180, 178); g.addColorStop(0, 'rgba(255,236,150,0.95)'); g.addColorStop(0.4, 'rgba(255,190,60,0.45)'); g.addColorStop(1, 'rgba(255,150,0,0)'); k.fillStyle = g; k.fillRect(0, 0, 360, 360);
+      k.globalCompositeOperation = 'lighter'; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.save(); k.translate(180, 180); k.rotate(a); const gg = k.createLinearGradient(0, 0, 175, 0); gg.addColorStop(0, 'rgba(255,240,170,0.5)'); gg.addColorStop(1, 'rgba(255,240,170,0)'); k.fillStyle = gg; k.beginPath(); k.moveTo(0, -7); k.lineTo(175, -18); k.lineTo(175, 18); k.lineTo(0, 7); k.fill(); k.restore(); } }, 1);
+    return (T.chest = [body, lid, glow]); }
   sparkAt(x, y) { const ps = [];
     for (let i = 0; i < 5; i++) { const o = new Sprite(this.T.starSm), a = Math.random() * Math.PI * 2, v = 300 + Math.random() * 400; o.anchor.set(0.5); o.position.set(x, y); o.scale.set(0.4 + Math.random() * 0.4); this.box.addChild(o); ps.push({o, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 200, life: 0.45}); }
     this.tw.push(dt => { for (const p of ps) { if (p.o.destroyed) continue; p.vy += 1400 * dt; p.o.x += p.vx * dt; p.o.y += p.vy * dt; p.o.rotation += 8 * dt; p.life -= dt; p.o.alpha = clamp01(p.life / 0.2); if (p.life <= 0) p.o.destroy(); } return ps.some(p => !p.o.destroyed); }); }
