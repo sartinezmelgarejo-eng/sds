@@ -609,12 +609,39 @@ export class Menus {
       this.tw.push(() => { if (tm.destroyed) return false; const l = Math.max(0, Math.round((end - Date.now()) / 1000)), dd = Math.floor(l / 86400), hh = Math.floor(l / 3600) % 24;
         const v = `NUEVAS EN ${dd ? dd + (dd > 1 ? ' DÍAS ' : ' DÍA ') : ''}${hh}:${String(Math.floor(l / 60) % 60).padStart(2, '0')}:${String(l % 60).padStart(2, '0')}`; if (v !== last) { last = v; tm.text = v; } }); }
     else this.countdown('NUEVAS MISIONES EN', W / 2, 1430, 3.0).alpha = 0.85;
+    // INVENTARIO a la derecha (AB2: al cobrar, los premios vuelan en arco a su casilla y el contador sube de a uno)
+    const INV = {yarn: S.getYarn, bal: S.getBalloon, chi: S.getChili, ice: S.getIce, paw: S.getPaw, fur: S.furInfo ? () => Math.min(...['omi', 'mako', 'miu'].map(n => S.furInfo(n).xp)) : null}, slots = {};
+    T.invSlot = T.invSlot || tex(330, 150, k => { ART.rr(k, 8, 8, 314, 134, 60); k.fillStyle = 'rgba(31,34,64,0.62)'; k.fill(); k.lineWidth = 6; k.strokeStyle = 'rgba(255,255,255,0.28)'; k.stroke(); }, 1.5);
+    Object.keys(RW).filter(k => S[RW[k][0]] && INV[k]).forEach((k, i) => { const c = new Container(), bg = new Sprite(T.invSlot); bg.anchor.set(0.5); bg.scale.set(1 / 1.5 * 0.72); c.addChild(bg);
+      const ic = new Sprite(S[RW[k][0]]); ic.anchor.set(0.5); ic.scale.set(RW[k][1] * 0.62); ic.x = -50; c.addChild(ic);
+      const v = INV[k](), n = txt(k === 'fur' ? '' + v : '×' + v, 44, '#FFFFFF'); n.anchor.set(0, 0.5); n.position.set(-8, 6); c.addChild(n);
+      slots[k] = {c, ic, n, v, pend: 0, kick: 0, x: 1918, y: 360 + i * 118};
+      this.item(c, 1918, 360 + i * 118, 2.55 + i * 0.05, 'pop', 1); });
+    const setSlot = (s, k) => { s.n.text = (k === 'fur' ? '' : '×') + s.v; };
+    // cada premio: hasta 5 copias que salen del renglón, suben en arco y caen en su casilla (la casilla brinca y suma)
+    const fly = (rw, x0, y0, d0 = 0.1) => { let j = 0;
+      for (const k in rw) { const s = slots[k]; if (!s) continue; const N = Math.min(5, rw[k]), per = rw[k] / N; s.pend += rw[k]; let left = rw[k];
+        for (let q = 0; q < N; q++) { const sp = new Sprite(S[RW[k][0]]), sc0 = RW[k][1] * 1.05, sc1 = RW[k][1] * 0.62, ax = x0 + j * 150 + (q - (N - 1) / 2) * 26, ay = y0 + (q % 2) * 12;
+          const amt = q === N - 1 ? left : Math.round(per); left -= amt;
+          sp.anchor.set(0.5); sp.position.set(ax, ay); sp.scale.set(0); this.box.addChild(sp); let v = -(d0 + j * 0.12 + q * 0.07);
+          const cx = (ax + s.x) / 2 + 40, cy = Math.min(ay, s.y) - 260 - q * 18;
+          this.tw.push(dt => { if (sp.destroyed || s.c.destroyed) { sp.destroyed || sp.destroy(); return false; } v += dt;
+            if (v < 0) return true;
+            if (v < 0.16) { const u = v / 0.16; sp.scale.set(sc0 * backOut(u, 2.6)); sp.y = ay - 30 * u; return true; }   // brota
+            const u = clamp01((v - 0.16) / 0.5), e = u * u * (3 - 2 * u), a = 1 - e;   // vuela en curva (bezier cuadrática)
+            sp.x = a * a * ax + 2 * a * e * cx + e * e * (s.x - 50); sp.y = a * a * (ay - 30) + 2 * a * e * cy + e * e * s.y; sp.rotation = Math.sin(u * Math.PI) * 0.5 * (q % 2 ? -1 : 1); sp.scale.set(sc0 + (sc1 - sc0) * e);
+            if (u >= 1) { sp.destroy(); s.v += amt; s.pend -= amt; setSlot(s, k); s.kick = 1; SFX.pop?.(); if (!s.pend) this.burst2(s.x - 50, s.y); return false; }
+            return true; }); }
+        j++; } };
+    if (Object.keys(slots).length) this.tw.push(dt => { for (const k in slots) { const s = slots[k]; if (s.c.destroyed) return false; s.kick = Math.max(0, s.kick - dt * 4);
+      const p = Math.sin(s.kick * Math.PI); s.ic.scale.set(RW[k][1] * 0.62 * (1 + 0.45 * p)); s.n.scale.set(1 + 0.3 * p); const f = s.kick > 0.05 ? '#A8F06A' : '#FFFFFF'; if (s.f !== f) { s.f = f; s.n.style.fill = f; } } });
     const killB = b => { if (!b || b.destroyed) return; this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(a => a.o !== b); b.destroy(); };
     const addGain = rw => { this.gain = this.gain || {}; for (const k in rw) this.gain[k] = (this.gain[k] || 0) + rw[k]; };
     const claim = R => { const rw = claimQ(R.i); if (!rw) return; killB(R.b); R.b = null; addGain(rw);
       SFX.win?.(); this.burst2(W / 2 + 255, R.y); R.bg.texture = T.qRowDone; R.rw.alpha = 0.45;
       // los premios saltan con "+n" verde y la palomita cae como sello
       Object.keys(rw).forEach((k, j) => this.item(txt('+' + rw[k], 64, '#A8F06A'), W / 2 + 255 + j * 150, R.y - 80, this.t + 0.05 + j * 0.1, 'drop'));
+      { const n = Object.keys(rw).length; fly(rw, W / 2 + 255 - (n - 1) * 75, R.y); }
       const ck = new Sprite(T.check); ck.anchor.set(0.5); ck.position.set(560, 0); R.c.addChild(ck); let v = 0; ck.scale.set(0);
       this.tw.push(dt => { if (ck.destroyed) return false; v += dt; const u = clamp01(v / 0.3); ck.scale.set(1 / 1.5 * 1.4 * (1 + (1 - u) * 1.3)); ck.rotation = (1 - u) * 0.6; if (u >= 1 && !ck.thud) { ck.thud = 1; SFX.pop(); } return u < 1; });
       setGift(); };
@@ -624,7 +651,7 @@ export class Menus {
         if (v < sh) { gift.rotation = Math.sin(v * 60) * 0.08 * (v / sh); return true; }
         const w = v - sh; gift.rotation = 0; if (wk) { gl.rotation = -1.75 * backOut(clamp01(w / 0.3), 2.4); gift.scale.set(1 + 0.12 * Math.sin(clamp01(w / 0.25) * Math.PI)); } else { gl.y = glY - 700 * w + 1600 * w * w; gl.x = 260 * w; gl.rotation = w * 5; gl.alpha = clamp01(1 - (w - 0.35) / 0.25); }
         const u = clamp01((w - (wk ? 0.12 : 0)) / 0.4); got.scale.set(Math.max(0.001, backOut(u, 2.2)) * (wk ? 0.62 : 1)); got.y = (wk ? -60 : -90) - 70 * backOut(u, 1.5); if (wk) got.x = 170 * backOut(u, 1.2);
-        if (w > 0.15 && !got.fx) { got.fx = 1; SFX.fanfare?.(); this.burst2(W / 2 - 560, by - 200); if (wk) { setTimeout(() => this.burst2(W / 2 - 560, by - 160), 160); setTimeout(() => SFX.star?.(3), 260); } }
+        if (w > 0.15 && !got.fx) { got.fx = 1; fly(rw, W / 2 - 560 - (Object.keys(rw).length - 1) * 75, by - 200, 0.35); SFX.fanfare?.(); this.burst2(W / 2 - 560, by - 200); if (wk) { setTimeout(() => this.burst2(W / 2 - 560, by - 160), 160); setTimeout(() => SFX.star?.(3), 260); } }
         if (gift.glow) gift.glow.alpha = Math.max(gift.glow.alpha, clamp01(1 - w / 1.2) * 1.2);
         return w < 1.2; });
       setGift(); };
