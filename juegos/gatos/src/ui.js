@@ -215,7 +215,7 @@ export class UI {
     }
     this.roomPulse = 0.6;
   }
-  hide() { this.overlay.visible = false; this.open = false; this.box.removeChildren().forEach(c => c.destroy()); this.anims = []; this.hud.visible = true; }
+  hide() { this.overlay.visible = false; this.open = false; this.box.removeChildren().forEach(c => c.destroy()); this.anims = []; this.qCard = null; this.hud.visible = true; }
 
   // r = {win, stars, score, best, record, name, hasNext}
   show(r) {
@@ -280,6 +280,30 @@ export class UI {
         const F = {row, fill, lvT, face, f, t0: t0 + 0.2 + j * 0.22, BW, lv: 0, cur: f.from, pop: 0};
         this.furRows.push(F); this.furDraw(F); A.push({o: row, t0: t0 + j * 0.12, dur: 0.35, k: 'pop'}); });
     }
+    // MISIONES (AB2): tarjeta que entra por la derecha, fuera del panel, con las misiones que avanzaron en este intento; las barritas se llenan
+    // después de las estrellas y si una se cumple: barra verde, palomita que salta, chispas y campanita. Las de la semana van en morado con cofrecito.
+    this.qCard = null;
+    if (r.quests && r.quests.length) {
+      const CW = 340, RH = 116, CH = 74 + r.quests.length * RH + 6, qc = add(new Container(), 610, 40 - CH / 2), t0 = r.win ? 0.9 + r.stars * 0.55 + 0.55 : 1.3;
+      qc.addChild(new Graphics().roundRect(0, 10, CW, CH, 30).fill({color: 0x0A0B22, alpha: 0.55}).roundRect(0, 0, CW, CH, 30).fill(0x2C3184).stroke({color: 0x1F2240, width: 8})
+        .roundRect(8, 8, CW - 16, CH - 16, 23).stroke({color: 0x5660C8, width: 3, alpha: 0.8}));
+      const hd = txt('MISIONES', 38, '#FFE27A'); hd.anchor.set(0.5); hd.position.set(CW / 2, 40); qc.addChild(hd);
+      const rows = r.quests.map((q, j) => { const y = 72 + j * RH, row = new Container(); row.position.set(0, y); qc.addChild(row);
+        const bg = new Graphics().roundRect(14, 0, CW - 28, RH - 10, 20).fill(q.wk ? 0x5A3596 : 0x222866).stroke({color: q.wk ? 0x2A1650 : 0x161A48, width: 4}); row.addChild(bg);
+        const flash = new Graphics().roundRect(14, 0, CW - 28, RH - 10, 20).fill(0xA8F06A); flash.alpha = 0; flash.blendMode = 'add'; row.addChild(flash);
+        let ic = null; if (r.qIcon) { ic = r.qIcon(q.o); ic.scale.set(0.37); ic.position.set(60, (RH - 10) / 2); row.addChild(ic); }
+        if (q.wk && r.chest) { const ch = new Sprite(r.chest); ch.anchor.set(0.5); ch.scale.set(0.15 / 1.5 * 0.9); ch.position.set(30, 18); ch.rotation = -0.15; row.addChild(ch); }
+        const tt = new Text({text: q.txt, style: {fontFamily: 'Luckiest Guy', fontSize: 21, fill: '#FFFFFF', stroke: {color: '#1F2240', width: 4, join: 'round'}, wordWrap: true, wordWrapWidth: 205, lineHeight: 23, align: 'left'}});
+        tt.position.set(106, 8); row.addChild(tt); if (tt.height > 52) tt.scale.set(52 / tt.height);
+        const BX = 106, BY = RH - 44, BW = CW - 28 - BX - 4, bar = new Graphics().roundRect(BX, BY, BW, 26, 13).fill(0x14163A).stroke({color: 0x0A0B22, width: 4}); row.addChild(bar);
+        const fill = new Graphics(); row.addChild(fill);
+        const cnt = txt('', 22, '#FFFFFF', 0.2); cnt.anchor.set(0.5); cnt.position.set(BX + BW / 2, BY + 13); row.addChild(cnt);
+        const ok = new Graphics().circle(0, 4, 24).fill(0x1F2240).circle(0, 0, 24).fill(0x4CC22A).stroke({color: 0x1F2240, width: 5}).moveTo(-11, 0).lineTo(-3, 9).lineTo(12, -9).stroke({color: 0xFFFFFF, width: 7, cap: 'round', join: 'round'});
+        ok.position.set(88, RH - 32); ok.scale.set(0); row.addChild(ok);
+        const R = {q, row, fill, cnt, ok, ic, flash, BX, BY, BW, cur: q.p0, t0: t0 + 0.45 + j * 0.4, done: false, pop: 0, cTick: -1};
+        this.qDraw(R); return R; });
+      this.qCard = {o: qc, rows, t0, CW, CH}; qc.alpha = 0;
+    }
     // puntaje que cuenta
     this.scoreTxt = add(txt('0', 110, '#FFFFFF'), 0, 262); this.scoreTxt.anchor.set(0.5); A.push({o: this.scoreTxt, t0: 0.35, dur: 0.3, k: 'pop'});
     this.bestTxt = add(txt(r.daily ? (r.win ? (r.daily.first ? (r.daily.streak > 1 ? `¡RACHA DE ${r.daily.streak} DÍAS SEGUIDOS!` : '¡VUELVE MAÑANA POR OTRO RETO!') : 'EL PREMIO DEL RETO ES UNO AL DÍA') : '¡INTÉNTALO OTRA VEZ!') : r.record ? '¡NUEVO RÉCORD!' : `MEJOR: ${r.best.toLocaleString('en-US')}`, 42, r.daily ? '#FFE2B8' : r.record ? '#A8F06A' : '#C9D2FF'), 0, 392); this.bestTxt.anchor.set(0.5);
@@ -294,6 +318,17 @@ export class UI {
     A.forEach(a => { a.s = a.s ?? 1; if (a.k !== 'star') a.o.scale.set(0); });
     this.sparks = [];
   }
+  qDraw(R) { const {q, fill, cnt, BX, BY, BW} = R, k = Math.min(1, R.cur / q.n), dn = R.cur >= q.n - 1e-6; fill.clear();
+    if (k > 0.005) fill.roundRect(BX + 2, BY + 2, Math.max(22, (BW - 4) * k), 22, 11).fill(dn ? 0x4CC22A : q.wk ? 0xFF9A3C : 0x7AD84A).roundRect(BX + 7, BY + 4, Math.max(10, (BW - 14) * k), 6, 3).fill({color: 0xFFFFFF, alpha: 0.4});
+    const v = dn ? q.n : Math.floor(R.cur + 1e-6); if (v !== R.cTick) { R.cTick = v; cnt.text = dn ? '¡LISTA!' : `${v}/${q.n}`; cnt.style.fill = dn ? '#E9FFD0' : '#FFFFFF'; } }
+  updQuests(t, dt) { const C = this.qCard; if (!C) return; const sw = this.app.screen.width, s = this.box.scale.x, hw = sw / 2 / s;
+    const u = clamp01((t - C.t0) / 0.5), x0 = Math.min(610, hw - 14 - C.CW); C.o.alpha = Math.min(1, u * 4); C.o.x = x0 + (1 - backOut(u, 1.6)) * (hw - x0 + 40);
+    if (u > 0 && !C.wh) { C.wh = true; SFX.whoosh?.(); }
+    for (const R of C.rows) { const v = clamp01((t - R.t0) / 0.85), e = 1 - Math.pow(1 - v, 2), cur = R.q.p0 + (R.q.p1 - R.q.p0) * e;
+      if (v > 0 && Math.abs(cur - R.cur) > 1e-4) { const prev = Math.floor(R.cur); R.cur = cur; this.qDraw(R); if (Math.floor(cur) !== prev && (!R.tick || t - R.tick > 0.08)) { R.tick = t; SFX.pop?.(); } }
+      if (!R.done && R.cur >= R.q.n - 1e-6) { R.done = true; R.pop = 0.6; SFX.star(2); this.burst(C.o.x + 88, C.o.y + R.row.y + 84); }
+      if (R.done) { R.pop = Math.max(0, R.pop - dt); const p = R.pop / 0.6; R.ok.scale.set(Math.max(0, backOut(clamp01(1 - p), 2.6)) * (1 + 0.06 * Math.sin(t * 5)));
+        R.flash.alpha = 0.45 * p; R.cnt.scale.set(1 + Math.sin(p * Math.PI) * 0.35); if (R.ic) { R.ic.y = (116 - 10) / 2 - Math.sin(p * Math.PI) * 18; R.ic.rotation = Math.sin(p * Math.PI * 2) * 0.15; } } } }
   furLvOf(xp, X) { let l = 1; while (l < X.length && xp >= X[l]) l++; return l; }
   furDraw(F) { const X = F.f.xp, l = this.furLvOf(F.cur, X), max = l >= X.length, a = X[l - 1], b = X[l] ?? a, k = max ? 1 : (F.cur - a) / (b - a);
     if (l !== F.lv) { if (F.lv) { F.pop = 0.45; SFX.star(2); this.burst(F.row.x + 100, F.row.y); } F.lv = l; F.lvT.text = max ? 'NIVEL MÁX' : (F.lv0 ? '¡NIVEL ' + l + '!' : 'NIVEL ' + l); F.lvT.style.fill = max ? '#FFB020' : F.lv0 ? '#A8F06A' : '#FFFFFF'; } F.lv0 = F.lv0 || l;
@@ -384,7 +419,7 @@ export class UI {
       if (u > 1 && a.laugh) { a.o.rotation = Math.sin(t * 14) * 0.06; a.o.y = -90 - Math.abs(Math.sin(t * 7)) * 18; }
     }
     for (const c of this.cans) this.updateCan(c, t, dt);
-    this.updFur(t, dt);
+    this.updFur(t, dt); this.updQuests(t, dt);
     // puntaje cuenta de 0 al total
     const cu = clamp01((t - 0.4) / 1.1); this.scoreTxt.text = Math.round(this.r.score * (1 - Math.pow(1 - cu, 3))).toLocaleString('en-US');
     if (this.confetti) { // confeti: cae sin parar sobre el panel final; en 3 estrellas sale disparado de las esquinas (cañones)
