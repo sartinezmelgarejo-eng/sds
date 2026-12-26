@@ -1989,11 +1989,13 @@ async function main() {
         const fsc = 300 / G.face.tex.width; fc.addChild(fh, fr, fs); fc.position.set(sw * 0.5, sh * 0.36); gainC.addChild(fc);
         Object.assign(G, {fc, fh, fr, fs, fsc, fx: sw * 0.5, fy: sh * 0.36}); x0 = sw * 0.5 + 115; y0 = sh * 0.36 + 95; }
       g.position.set(x0, y0); gainC.addChild(g);
-      Object.assign(G, {on: true, g, halo, ray, ic, pl, x0, y0});
+      const dim = new Graphics().rect(-20, -20, sw + 40, sh + 40).fill(0x15122B); dim.alpha = 0; gainC.addChildAt(dim, 0);   // AB2: el fondo se oscurece detrás del premio para que el brillo dorado resalte (sobre la pared clara de la Cocina se deslavaba)
+      Object.assign(G, {on: true, g, halo, ray, ic, pl, x0, y0, dim, dimA: G.face ? 0.62 : 0.38});
       SFX.pop(); SFX.glint(0.7); gainN++;
     }
     G.t += gainHold ? 0 : dt; const t = G.t, T0 = 0.5, T1 = G.hold || 0.85, T2 = T1 + 0.75, big = G.big;
     const gp = gainC.toLocal(G.at()), tx = gp.x, ty = gp.y, tsc = G.fs * c.scale.x;
+    if (G.dim && !G.dim.destroyed) { const di = Math.min(1, t / 0.3), dout = t < T1 ? 1 : Math.max(0, 1 - (t - T1) / 0.5); G.dim.alpha = G.dimA * di * di * (3 - 2 * di) * dout * dout; }
     if (!G.land) {
       if (G.fc) updateGainFace(G, t, T1, dt);
       if (t < T1) { const tu = G.fc ? Math.max(0, t - 0.25) : t, u = Math.min(1, tu / T0), b = Math.max(0, backOutE(u, 2.6));   // brota con rebote y flota
@@ -2030,12 +2032,12 @@ async function main() {
         else { const w = (v - 0.18) / 0.82; y = -Math.sin(w * Math.PI) * (n ? 26 : 40); sx = 1 - 0.06 * Math.sin(w * Math.PI); sy = 1 + 0.08 * Math.sin(w * Math.PI); } }   // brinca estirado
       G.fs.scale.set(k * b * sx, k * b * sy); G.fs.y = y;
       G.fs.rotation = Math.sin(t * 6) * 0.05; G.fs.texture = (t > 1.05 && t < 1.17) ? F.blink : F.tex;
-      G.fh.scale.set(3.1 * b); G.fh.alpha = 0.8; G.fr.scale.set(4.2 * b, 0.7 * b); G.fr.rotation = -t * 1.1; G.fr.alpha = 0.5;
+      G.fh.scale.set(3.1 * b); G.fh.alpha = 0.5; G.fr.scale.set(4.2 * b, 0.7 * b); G.fr.rotation = -t * 1.1; G.fr.alpha = 0.5;
       if (!G.fz && t > 0.45) { G.fz = 1; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, p = new Sprite(glintTex); p.anchor.set(0.5); p.blendMode = 'add'; p.tint = i % 2 ? 0xFFE27A : 0xFFFFFF; p.position.set(G.fx + Math.cos(a) * 120, G.fy + Math.sin(a) * 120); p.scale.set(0.8); gainC.addChild(p); G.sp.push({o: p, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, life: 0.55, l0: 0.55, dr: 1}); } SFX.meow(['mako', 'omi', 'miu'].indexOf(G.name)); } }
     else if (G.fc.visible) { const v = (t - T1) / 0.42;
       if (v >= 1) { G.fc.visible = false; return; }
       const s = v < 0.35 ? 1 + 0.1 * Math.sin(v / 0.35 * Math.PI) : Math.max(0, 1 - (v - 0.35) / 0.65); const e = s * s;
-      G.fs.scale.set(k * e * (v < 0.35 ? 1 : 1 + 0.15 * (1 - s)), k * e); G.fs.y = v < 0.35 ? -Math.sin(v / 0.35 * Math.PI) * 18 : 0; G.fh.alpha = 0.8 * e; G.fr.alpha = 0.5 * e; G.fr.rotation = -t * 1.1; }
+      G.fs.scale.set(k * e * (v < 0.35 ? 1 : 1 + 0.15 * (1 - s)), k * e); G.fs.y = v < 0.35 ? -Math.sin(v / 0.35 * Math.PI) * 18 : 0; G.fh.alpha = 0.5 * e; G.fr.alpha = 0.5 * e; G.fr.rotation = -t * 1.1; }
   }
   function gainSpell(c) {   // la carta del hechizo premiado: muestra el número viejo y espera su vuelo
     rwGain.c = c; c.cnt.text = String(Math.max(0, +c.cnt.text - rwGain.n)); const n = rwGain.n;
