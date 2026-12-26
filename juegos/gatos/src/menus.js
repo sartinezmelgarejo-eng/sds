@@ -319,7 +319,7 @@ export class Menus {
     return b;
   }
   showTower(from = this.towerFrom || 'select') {
-    this.towerFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : from === 'results' ? (this.hide(), this.o.onQuestsBack?.()) : this.showSelect(); };
+    this.towerFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : from === 'results' ? (this.hide(), this.o.onQuestsBack?.()) : from === 'pause' ? this.showPause(this.pauseName) : this.showSelect(); };
     this.clear(); this.screen = 'tower'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
     const S = this.o, SPK = {yarn: ['yarnTex', 0.5, '#E2CCFF', 'ESTAMBRE'], bal: ['balloonTex', 0.48, '#FFC8DC', 'RATONES GLOBO'], chi: ['chiliTex', 0.48, '#FFC9A8', 'CHILE'], ice: ['blizTex', 0.5, '#CDEFFF', 'VENTISCA'], paw: ['pawTex', 0.48, '#FFE2B8', 'ZARPAZO'], fur: ['furTex', 0.5, '#FFD9A8', 'MECHONES']};
     const kinds = Object.keys(SPK).filter(k => S[SPK[k][0]]);
@@ -540,7 +540,7 @@ export class Menus {
       else if (I[o.k]) put(I[o.k], o.k === 'mice' ? 118 : 112, 0, o.k === 'mice' ? 4 : 0, o.k === 'mice' ? 0 : 0.08);
     return c; }
   showQuests(from = this.questFrom || 'select', tab = this.qTab || 'day') {
-    this.questFrom = from; this.qTab = tab; const wk = tab === 'week' && !!this.o.getWeek, getQ = wk ? () => this.o.getWeek() : () => this.o.getQuests(), claimQ = wk ? i => this.o.claimWeek(i) : i => this.o.claimQuest(i); const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : from === 'results' ? (this.hide(), this.o.onQuestsBack?.()) : this.showSelect(); };
+    this.questFrom = from; this.qTab = tab; const wk = tab === 'week' && !!this.o.getWeek, getQ = wk ? () => this.o.getWeek() : () => this.o.getQuests(), claimQ = wk ? i => this.o.claimWeek(i) : i => this.o.claimQuest(i); const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : from === 'results' ? (this.hide(), this.o.onQuestsBack?.()) : from === 'pause' ? this.showPause(this.pauseName) : this.showSelect(); };
     this.clear(); this.screen = 'quests'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
     const S = this.o, T = this.T, I = S.questIcons || {};
     const RW = {yarn: ['yarnTex', 0.42], bal: ['balloonTex', 0.4], chi: ['chiliTex', 0.4], ice: ['blizTex', 0.42], paw: ['pawTex', 0.4], fur: ['furTex', 0.44]};
@@ -658,7 +658,7 @@ export class Menus {
 
   // ---------- pausa ----------
   showPause(levelName) {
-    this.clear(); this.screen = 'pause'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
+    this.pauseName = levelName; this.clear(); this.screen = 'pause'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
     const Q = this.o.getQuests?.(), cx = Q ? W / 2 - 255 : W / 2;   // con misiones: panel + tarjeta centrados juntos
     const p = this.item(new Sprite(this.T.pausePanel), cx, 790, 2.3); p.anchor.set(0.5);
     this.item(txt('PAUSA', 120, '#FFE27A'), cx, 450, 2.35, 'drop');
@@ -682,6 +682,11 @@ export class Menus {
         const bw = (PW - 170 - 2 * 10) / 3; Wk.list.forEach((o, i) => { const x = -PW / 2 + 132 + i * (bw + 10), u = Math.min(1, o.p / o.n), g = new Graphics().roundRect(x, y + 6, bw, 26, 13).fill(0x1F2240);
           if (u > 0) g.roundRect(x + 3, y + 9, Math.max(20, (bw - 6) * u), 20, 10).fill(o.done ? 0x4CC22A : 0xFF9A3C); c.addChild(g); });
         const st = txt(Wk.bonus.claimed ? 'ABIERTO' : `${Wk.list.filter(o => o.done).length}/3`, 30, Wk.bonus.claimed ? '#A8F06A' : '#FFFFFF', 0.2); st.anchor.set(1, 0.5); st.position.set(PW / 2 - 40, y - 22); c.addChild(st); }
+      // se toca para abrir MISIONES (y regresar a la pausa); puntito "!" si hay algo que cobrar
+      const rd = Q.ready + (Wk ? Wk.ready : 0); if (rd > 0) { const dot = this.newDot(c); dot.position.set(PW / 2 - 24, -PH / 2 + 18); }
+      const ver = txt(rd > 0 ? '¡TOCA PARA COBRAR!' : 'TOCA PARA VER', 28, rd > 0 ? '#A8F06A' : '#C9D2FF', 0.2); ver.anchor.set(0.5); ver.y = PH / 2 + 40; c.addChild(ver); c.ver = ver;
+      c.hitArea = {contains: (x, y) => x >= -PW / 2 && x <= PW / 2 && y >= -PH / 2 && y <= PH / 2 + 60};
+      this.press(c, () => { SFX.whoosh(); this.showQuests('pause', Q.ready > 0 || !(Wk && Wk.ready) ? 'day' : 'week'); });
       this.item(c, cx + 470 + PW / 2 + 40, 790, 2.65, 'pop', 1, {}); }
   }
   // ---------- sombreros (como el armario de hats de AB2) ----------
