@@ -61,8 +61,8 @@ export function bounceButtons(list, dt) {
 }
 
 export class UI {
-  constructor(app, {onRetry, onNext, onMenu, onPause, mouseTex, cats, furTex}) {
-    this.app = app; this.cats = cats || []; this.furTex = furTex; this.onRetry = onRetry; this.onNext = onNext; this.onMenu = onMenu; this.mouseTex = mouseTex;
+  constructor(app, {onRetry, onNext, onMenu, onPause, onQuests, mouseTex, cats, furTex}) {
+    this.app = app; this.onQuests = onQuests; this.cats = cats || []; this.furTex = furTex; this.onRetry = onRetry; this.onNext = onNext; this.onMenu = onMenu; this.mouseTex = mouseTex;
     this.hud = new Container(); this.overlay = new Container(); this.overlay.visible = false;
     app.stage.addChild(this.hud, this.overlay);
     this.T = {
@@ -284,7 +284,7 @@ export class UI {
     // después de las estrellas y si una se cumple: barra verde, palomita que salta, chispas y campanita. Las de la semana van en morado con cofrecito.
     this.qCard = null;
     if (r.quests && r.quests.length) {
-      const CW = 340, RH = 116, CH = 74 + r.quests.length * RH + 6, qc = add(new Container(), 610, 40 - CH / 2), t0 = r.win ? 0.9 + r.stars * 0.55 + 0.55 : 1.3;
+      const CW = 340, RH = 116, FH = r.onQuests !== false && this.onQuests ? 58 : 0, CH = 74 + r.quests.length * RH + 6 + FH, qc = add(new Container(), 610, 40 - CH / 2), t0 = r.win ? 0.9 + r.stars * 0.55 + 0.55 : 1.3;
       qc.addChild(new Graphics().roundRect(0, 10, CW, CH, 30).fill({color: 0x0A0B22, alpha: 0.55}).roundRect(0, 0, CW, CH, 30).fill(0x2C3184).stroke({color: 0x1F2240, width: 8})
         .roundRect(8, 8, CW - 16, CH - 16, 23).stroke({color: 0x5660C8, width: 3, alpha: 0.8}));
       const hd = txt('MISIONES', 38, '#FFE27A'); hd.anchor.set(0.5); hd.position.set(CW / 2, 40); qc.addChild(hd);
@@ -302,7 +302,20 @@ export class UI {
         ok.position.set(88, RH - 32); ok.scale.set(0); row.addChild(ok);
         const R = {q, row, fill, cnt, ok, ic, flash, BX, BY, BW, cur: q.p0, t0: t0 + 0.45 + j * 0.4, done: false, pop: 0, cTick: -1};
         this.qDraw(R); return R; });
-      this.qCard = {o: qc, rows, t0, CW, CH}; qc.alpha = 0;
+      // pie: la tarjeta se toca para abrir MISIONES (AB2); si hay algo por cobrar, pastilla verde ¡COBRAR! que late con puntito rojo
+      let pill = null;
+      if (FH) { const ready = r.qReady > 0, fy = CH - FH / 2 - 10; pill = new Container(); pill.position.set(CW / 2, fy); qc.addChild(pill);
+        const PW = ready ? 230 : 250; pill.addChild(new Graphics().roundRect(-PW / 2, -20, PW, 46, 23).fill(ready ? 0x2A7A12 : 0x161A48).roundRect(-PW / 2, -24, PW, 46, 23).fill(ready ? 0x6CD23A : 0x3A4196).stroke({color: 0x1F2240, width: 4})
+          .roundRect(-PW / 2 + 12, -19, PW - 24, 10, 5).fill({color: 0xFFFFFF, alpha: 0.3}));
+        const pt = txt(ready ? '¡COBRAR!' : 'VER MISIONES ›', ready ? 28 : 22, '#FFFFFF', 0.2); pt.anchor.set(0.5); pt.y = -1; pill.addChild(pt);
+        if (ready) { const dot = new Graphics().circle(0, 2, 15).fill(0x7A1010).circle(0, 0, 15).fill(0xE5341E).stroke({color: 0x1F2240, width: 4}); dot.position.set(PW / 2 - 6, -22); pill.addChild(dot);
+          const bang = txt('!', 22, '#FFFFFF', 0.1); bang.anchor.set(0.5); bang.position.set(PW / 2 - 6, -22); pill.addChild(bang); }
+        pill.ready = ready;
+        qc.eventMode = 'static'; qc.cursor = 'pointer'; qc.hitArea = {contains: (x, y) => x >= 0 && x <= CW && y >= 0 && y <= CH};
+        qc.on('pointerdown', e => { e.stopPropagation(); if (qc.alpha < 0.9) return; qc.pressed = true; SFX.unlockAudio?.(); SFX.click?.(); this.qCard && (this.qCard.sink = 1); });
+        qc.on('pointerupoutside', () => { qc.pressed = false; });
+        qc.on('pointerup', e => { e.stopPropagation(); if (!qc.pressed) return; qc.pressed = false; this.onQuests?.(r.qTab || 'day'); }); }
+      this.qCard = {o: qc, rows, t0, CW, CH, pill, sink: 0, y0: qc.y}; qc.alpha = 0;
     }
     // puntaje que cuenta
     this.scoreTxt = add(txt('0', 110, '#FFFFFF'), 0, 262); this.scoreTxt.anchor.set(0.5); A.push({o: this.scoreTxt, t0: 0.35, dur: 0.3, k: 'pop'});
@@ -318,12 +331,18 @@ export class UI {
     A.forEach(a => { a.s = a.s ?? 1; if (a.k !== 'star') a.o.scale.set(0); });
     this.sparks = [];
   }
+  // al volver de MISIONES: si ya no queda nada por cobrar, la pastilla pasa a "VER MISIONES"
+  qRefresh(ready, isClaimed) { const C = this.qCard; if (!C) return;
+    if (isClaimed) for (const R of C.rows) if (!R.claimed && isClaimed(R.q.wk, R.q.i)) { R.claimed = true; R.cnt.text = '¡COBRADA!'; R.cnt.style.fill = '#FFE27A'; R.row.alpha = 0.8; }
+    const P = C.pill; if (!P || P.ready === ready > 0) return; const pt = P.children.find(c => c.text != null); if (!ready) { P.children.slice(1).forEach(c => { if (c !== pt) c.visible = false; }); pt.text = '¡COBRADO!'; pt.style.fill = '#A8F06A'; P.ready = false; } }
   qDraw(R) { const {q, fill, cnt, BX, BY, BW} = R, k = Math.min(1, R.cur / q.n), dn = R.cur >= q.n - 1e-6; fill.clear();
     if (k > 0.005) fill.roundRect(BX + 2, BY + 2, Math.max(22, (BW - 4) * k), 22, 11).fill(dn ? 0x4CC22A : q.wk ? 0xFF9A3C : 0x7AD84A).roundRect(BX + 7, BY + 4, Math.max(10, (BW - 14) * k), 6, 3).fill({color: 0xFFFFFF, alpha: 0.4});
-    const v = dn ? q.n : Math.floor(R.cur + 1e-6); if (v !== R.cTick) { R.cTick = v; cnt.text = dn ? '¡LISTA!' : `${v}/${q.n}`; cnt.style.fill = dn ? '#E9FFD0' : '#FFFFFF'; } }
+    const v = dn ? q.n : Math.floor(R.cur + 1e-6); if (v !== R.cTick && !R.claimed) { R.cTick = v; cnt.text = dn ? '¡LISTA!' : `${v}/${q.n}`; cnt.style.fill = dn ? '#E9FFD0' : '#FFFFFF'; } }
   updQuests(t, dt) { const C = this.qCard; if (!C) return; const sw = this.app.screen.width, s = this.box.scale.x, hw = sw / 2 / s;
     const u = clamp01((t - C.t0) / 0.5), x0 = Math.min(610, hw - 14 - C.CW); C.o.alpha = Math.min(1, u * 4); C.o.x = x0 + (1 - backOut(u, 1.6)) * (hw - x0 + 40);
     if (u > 0 && !C.wh) { C.wh = true; SFX.whoosh?.(); }
+    C.sink = Math.max(0, C.sink - dt * 6); const sk = C.o.pressed ? 0.95 : 1 - 0.05 * C.sink; C.o.scale.set(sk); C.o.x += C.CW * (1 - sk) / 2; C.o.y = C.y0 + C.CH * (1 - sk) / 2;
+    if (C.pill) { const P = C.pill; P.scale.set(P.ready ? 1 + 0.07 * Math.max(0, Math.sin(t * 6)) : 1); if (!P.ready) P.alpha = 0.75 + 0.25 * Math.sin(t * 3); }
     for (const R of C.rows) { const v = clamp01((t - R.t0) / 0.85), e = 1 - Math.pow(1 - v, 2), cur = R.q.p0 + (R.q.p1 - R.q.p0) * e;
       if (v > 0 && Math.abs(cur - R.cur) > 1e-4) { const prev = Math.floor(R.cur); R.cur = cur; this.qDraw(R); if (Math.floor(cur) !== prev && (!R.tick || t - R.tick > 0.08)) { R.tick = t; SFX.pop?.(); } }
       if (!R.done && R.cur >= R.q.n - 1e-6) { R.done = true; R.pop = 0.6; SFX.star(2); this.burst(C.o.x + 88, C.o.y + R.row.y + 84); }

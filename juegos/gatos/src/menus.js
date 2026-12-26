@@ -319,7 +319,7 @@ export class Menus {
     return b;
   }
   showTower(from = this.towerFrom || 'select') {
-    this.towerFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : this.showSelect(); };
+    this.towerFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : from === 'results' ? (this.hide(), this.o.onQuestsBack?.()) : this.showSelect(); };
     this.clear(); this.screen = 'tower'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
     const S = this.o, SPK = {yarn: ['yarnTex', 0.5, '#E2CCFF', 'ESTAMBRE'], bal: ['balloonTex', 0.48, '#FFC8DC', 'RATONES GLOBO'], chi: ['chiliTex', 0.48, '#FFC9A8', 'CHILE'], ice: ['blizTex', 0.5, '#CDEFFF', 'VENTISCA'], paw: ['pawTex', 0.48, '#FFE2B8', 'ZARPAZO'], fur: ['furTex', 0.5, '#FFD9A8', 'MECHONES']};
     const kinds = Object.keys(SPK).filter(k => S[SPK[k][0]]);
@@ -540,7 +540,7 @@ export class Menus {
       else if (I[o.k]) put(I[o.k], o.k === 'mice' ? 118 : 112, 0, o.k === 'mice' ? 4 : 0, o.k === 'mice' ? 0 : 0.08);
     return c; }
   showQuests(from = this.questFrom || 'select', tab = this.qTab || 'day') {
-    this.questFrom = from; this.qTab = tab; const wk = tab === 'week' && !!this.o.getWeek, getQ = wk ? () => this.o.getWeek() : () => this.o.getQuests(), claimQ = wk ? i => this.o.claimWeek(i) : i => this.o.claimQuest(i); const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : this.showSelect(); };
+    this.questFrom = from; this.qTab = tab; const wk = tab === 'week' && !!this.o.getWeek, getQ = wk ? () => this.o.getWeek() : () => this.o.getQuests(), claimQ = wk ? i => this.o.claimWeek(i) : i => this.o.claimQuest(i); const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : from === 'results' ? (this.hide(), this.o.onQuestsBack?.()) : this.showSelect(); };
     this.clear(); this.screen = 'quests'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
     const S = this.o, T = this.T, I = S.questIcons || {};
     const RW = {yarn: ['yarnTex', 0.42], bal: ['balloonTex', 0.4], chi: ['chiliTex', 0.4], ice: ['blizTex', 0.42], paw: ['pawTex', 0.4], fur: ['furTex', 0.44]};

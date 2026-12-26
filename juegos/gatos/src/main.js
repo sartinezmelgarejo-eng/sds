@@ -2063,8 +2063,8 @@ async function main() {
   let qSnap = null;
   const qSnapNow = () => { const D = quests(), K = weekQ(); return {d: D.date, w: K.week, dp: D.q.map(o => o.p), wp: K.q.map(o => o.p)}; };
   function questRun() { if (!qSnap) return []; const D = quests(), K = weekQ(), out = [];
-    if (D.date === qSnap.d) D.q.forEach((o, i) => { if (o.p > qSnap.dp[i] && !o.claimed) out.push({o: {...o}, txt: questTxt(o), p0: qSnap.dp[i], p1: o.p, n: o.n, wk: 0}); });
-    if (K.week === qSnap.w) K.q.forEach((o, i) => { if (o.p > qSnap.wp[i] && !o.claimed) out.push({o: {...o}, txt: weekTxt(o), p0: qSnap.wp[i], p1: o.p, n: o.n, wk: 1}); });
+    if (D.date === qSnap.d) D.q.forEach((o, i) => { if (o.p > qSnap.dp[i] && !o.claimed) out.push({o: {...o}, txt: questTxt(o), p0: qSnap.dp[i], p1: o.p, n: o.n, wk: 0, i}); });
+    if (K.week === qSnap.w) K.q.forEach((o, i) => { if (o.p > qSnap.wp[i] && !o.claimed) out.push({o: {...o}, txt: weekTxt(o), p0: qSnap.wp[i], p1: o.p, n: o.n, wk: 1, i}); });
     // primero las que se cumplieron, luego las del día; máximo 3 filas
     return out.map((r, j) => [r, (r.p1 >= r.n ? 0 : 10) + r.wk * 5 + j]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(x => x[0]); }
   // para el panel (menus.js): lista con textos + cobrar
@@ -2939,7 +2939,8 @@ async function main() {
     if (win) { const g = {}; for (const n of shotCats) g[n] = (g[n] || 0) + 2 + stars; for (const q of [...(onSling ? [onSling] : []), ...queue]) g[q.name] = (g[q.name] || 0) + 1;
       furGain = ['mako', 'omi', 'miu'].filter(n => g[n]).map(n => { const before = furInfo(n); fur[n] = Math.min(FUR_XP[FUR_XP.length - 1], (fur[n] || 0) + g[n]); return {i: ['mako', 'omi', 'miu'].indexOf(n), n: g[n], from: before.xp, to: fur[n], xp: FUR_XP}; });
       try { localStorage.setItem(FUR_KEY, JSON.stringify(fur)); } catch (e) {} }
-    ui.show({quests: questRun(), qIcon: o => menus.questIcon(o), chest: menus.chestTex?.()[0], fur: furGain, win, stars, score, best: Math.max(win && !daily ? score : 0, prev?.score || 0), record: record && !daily, name: daily ? (daily.mod ? `${MOD_TXT[daily.mod]} · ${levelId}` : `RETO DEL DÍA · ${level.name}`) : final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final && !daily, final: final && !daily, modTex: daily?.mod ? modTexs()[daily.mod] : null, modRing: {ice: 0xCFEFFF, tnt: 0xFFC9A0, dark: 0xB8C0F0}[daily?.mod] || 0xFFE9B0, daily: daily ? {first: !!dFirst, cat: DAILY_CATS.indexOf(daily.cat), streak: dI?.next || 0} : null, rewardN: rwN, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex, paw: pawCardTex}[reward] : null, gold: win && goldRun, goldTex: goldCanTex, goldGlow: goldTex, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA', paw: 'ZARPAZO'}[reward] || 'ESTAMBRE'});
+    const qR0 = questInfo().ready, qR1 = weekInfo().ready;
+    ui.show({quests: questRun(), qReady: qR0 + qR1, qTab: qR0 > 0 || !qR1 ? 'day' : 'week', qIcon: o => menus.questIcon(o), chest: menus.chestTex?.()[0], fur: furGain, win, stars, score, best: Math.max(win && !daily ? score : 0, prev?.score || 0), record: record && !daily, name: daily ? (daily.mod ? `${MOD_TXT[daily.mod]} · ${levelId}` : `RETO DEL DÍA · ${level.name}`) : final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final && !daily, final: final && !daily, modTex: daily?.mod ? modTexs()[daily.mod] : null, modRing: {ice: 0xCFEFFF, tnt: 0xFFC9A0, dark: 0xB8C0F0}[daily?.mod] || 0xFFE9B0, daily: daily ? {first: !!dFirst, cat: DAILY_CATS.indexOf(daily.cat), streak: dI?.next || 0} : null, rewardN: rwN, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex, paw: pawCardTex}[reward] : null, gold: win && goldRun, goldTex: goldCanTex, goldGlow: goldTex, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA', paw: 'ZARPAZO'}[reward] || 'ESTAMBRE'});
   }
   // compat. con la prueba anterior: GAME.launch(vx, vy) dispara el gato que esté en la resortera
   function launch(vx, vy) { ui.closeCard(true); if (state === 'ready') { tutDone = true; sling.held = false; sling.pouch = {...sling.rest}; shoot({x: vx, y: vy}); } }
@@ -4945,6 +4946,8 @@ async function main() {
     onNext: () => { daily = null; buildLevel(LEVELS[(LEVELS.indexOf(levelId) + 1) % LEVELS.length], true); },
     onMenu: () => { ui.hide(); if (daily) { daily = null; buildLevel(levelId, false); } menus.showSelect((level.world || 1) - 1); },
     onPause: () => pause(),
+    // tocar la tarjeta MISIONES del panel de fin abre el panel de misiones encima (el panel de fin se esconde y vuelve al regresar)
+    onQuests: tab => { if (menus.blocking) return; SFX.whoosh(); ui.overlay.visible = false; menus.showQuests('results', tab); },
     mouseTex: mouseTex('boss', 66, 'laugh'), cats: bigCats, furTex: tuftTex,
   });
   let hatDirty = false; const QS0 = new URLSearchParams(location.search);
@@ -4955,7 +4958,7 @@ async function main() {
     addSpell: (k, n) => { if (k === 'yarn') { yarnInv += n; saveYarn(); } else if (k === 'bal') { balInv += n; saveBal(); } else if (k === 'chi') { chiInv += n; saveChi(); } else if (k === 'ice') { iceInv += n; saveIce(); } else if (k === 'paw') { pawInv += n; savePaw(); } else if (k === 'fur') { for (const c of ['mako', 'omi', 'miu']) fur[c] = Math.min(FUR_XP[FUR_XP.length - 1], (fur[c] || 0) + n); try { localStorage.setItem(FUR_KEY, JSON.stringify(fur)); } catch (e) {} } }, furTex: tuftTex,
     // MISIONES DEL DÍA: lista + cobrar + íconos de cada tipo
     goldCan: goldCanTex, hasGold: id => !!goldGot[id], goldable: id => goldable(id), goldCount: () => Object.keys(goldGot).length, goldIn: p => WORLDS[p].levels.filter(id => goldGot[id]).length, goldOf: p => WORLDS[p].levels.filter(goldable).length,
-    getQuests: questInfo, claimQuest, getWeek: weekInfo, claimWeek, questIcons: {gold: goldCanTex, mice: mouseTex('small', 66, 'scared'), tnt: blockTex('tnt', 84, 66, 5, 0, true), wake: mouseTex('small', 66, 'sleep'), jar: blockTex('jar', 70, 110, 3, 0, true), box: blockTex('box', 100, 90, 4, 0, true), can: blockTex('can', 90, 90, 2, 0, true), spell: yarnTex[5]},
+    onQuestsBack: () => { ui.overlay.visible = true; ui.qRefresh(questInfo().ready + weekInfo().ready, (wk, i) => !!(wk ? weekQ() : quests()).q[i]?.claimed); }, getQuests: questInfo, claimQuest, getWeek: weekInfo, claimWeek, questIcons: {gold: goldCanTex, mice: mouseTex('small', 66, 'scared'), tnt: blockTex('tnt', 84, 66, 5, 0, true), wake: mouseTex('small', 66, 'sleep'), jar: blockTex('jar', 70, 110, 3, 0, true), box: blockTex('box', 100, 90, 4, 0, true), can: blockTex('can', 90, 90, 2, 0, true), spell: yarnTex[5]},
     onPlay: id => { daily = null; buildLevel(id, true); }, getDaily: dailyInfo, onDaily: startDaily,
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },
     getHat: n => hats[n] || 'none', onHat: (n, h) => { setHat(n, h); hatDirty = true; }, allHats: QS0.has('allhats'),
