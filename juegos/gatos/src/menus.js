@@ -229,6 +229,7 @@ export class Menus {
       : '¡LA RATA JEFA TE ESPERA EN SU ASPIRADORA ROBOT!';
     const w2 = this.item(txt(foot, 46, '#A8F06A'), W / 2, 1400, 3.0); w2.alpha = 0.9;
     this.soundBtn(W - 110, H - 110, 3.0);
+    this.panicBtn(W - 300, H - 110, 3.05);
     // los gatos se asoman por la orilla de abajo a la izquierda, miran las casillas y se esconden (como los pájaros en el mapa de AB2);
     // si tocas uno, maúlla y da un brinquito
     this.o.cats.forEach((c, i) => {
@@ -405,18 +406,19 @@ export class Menus {
   panicBtn(x, y, d) {
     if (!this.o.bossFace || !this.o.addSpell) return;
     this.T.panicBtn = this.T.panicBtn || btnTex(150, 'yellow', () => {});
-    const b = this.btn(this.T.panicBtn, () => { SFX.whoosh(); this.showPanic(); }, 0.55, x, y, d, !this.panicUsed());
+    const b = this.btn(this.T.panicBtn, () => { SFX.whoosh(); this.showPanic(this.screen); }, 0.55, x, y, d, !this.panicUsed());
     const f = new Sprite(this.o.bossFace('laugh')); f.anchor.set(0.5); f.scale.set(0.62); f.y = -6; b.addChild(f);
     if (!this.panicUsed()) this.newDot(b);
     return b;
   }
-  showPanic() {
+  showPanic(from = this.panicFrom || 'title') {
+    this.panicFrom = from; const back = () => { SFX.whoosh(); from === 'select' ? this.showSelect() : this.showTitle(true); };
     this.clear(); this.screen = 'panic'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
     const S = this.o, T = this.T, used = this.panicUsed(), DUR = 10;
     const kinds = ['yarnTex', 'balloonTex', 'chiliTex', 'blizTex', 'pawTex'].map((t, i) => [t, ['yarn', 'bal', 'chi', 'ice', 'paw'][i]]).filter(a => S[a[0]]);
     T.empezar = T.empezar || tex(560, 220, k => ART.button(k, 10, 10, 540, 180, '#A6EA62', '#3C9A1C', (k2, x, y, h) => ART.strokedText(k2, '¡EMPEZAR!', x, y + 6, h * 0.38)), 1.5);
     this.item(txt('¡APACHURRA A LA JEFA!', 104, '#FFE27A'), W / 2, 150, 2.3, 'drop');
-    this.btn(T.back, () => { SFX.whoosh(); this.showTitle(true); }, 0.62, 110, 110, 2.3);
+    this.btn(T.back, back, 0.62, 110, 110, 2.3);
     const P = this.panic = {state: used ? 'used' : 'idle', n: 0, t: 0, sq: 0, fl: 0, wob: 0};
     // la jefa en su cojín (reusa el cojín del armario de sombreros)
     const stg = this.item(new Sprite(T.stage), W / 2, 1150, 2.35, 'pop', 1.1); stg.anchor.set(0.5);
@@ -425,6 +427,7 @@ export class Menus {
     const info = this.item(txt(used ? '¡YA LA APACHURRASTE HOY!\nVUELVE MAÑANA' : '¡TÓCALA LO MÁS RÁPIDO QUE PUEDAS!\n10 SEGUNDOS', 58, used ? '#FFB04A' : '#FFFFFF'), W / 2, 330, 2.5);
     const cnt = this.item(txt('0', 150, '#FFFFFF'), W / 2 + 640, 640, 2.6); cnt.alpha = used ? 0 : 1;
     const lab = this.item(txt('TOQUES', 50, '#C9D2FF'), W / 2 + 640, 740, 2.6); lab.alpha = used ? 0 : 1;
+    { let best = 0; try { best = +(localStorage.getItem('gatos.panicBest') || 0); } catch (e) {} if (best && !used) P.bestT = this.item(txt(`MEJOR: ${best}`, 46, '#C9D2FF'), W / 2 + 640, 830, 2.7); }
     // barra de tiempo
     const bar = new Graphics(); this.item(bar, W / 2, 460, 2.6); bar.alpha = 0;
     const drawBar = u => bar.clear().roundRect(-500, -26, 1000, 52, 26).fill(0x14163A).roundRect(-494, -20, 988 * Math.max(0, u), 40, 20).fill(u > 0.3 ? 0xFFC93C : 0xFF6A4A).roundRect(-500, -26, 1000, 52, 26).stroke({color: 0x1F2240, width: 8});
@@ -451,11 +454,16 @@ export class Menus {
       for (let i = 0; i < nP; i++) { const [, k] = kinds[Math.floor(Math.random() * kinds.length)]; loot[k] = (loot[k] || 0) + 1; }
       for (const k in loot) S.addSpell(k, loot[k]); this.gain = loot; SFX.win?.(); this.burst2(W / 2, 700);
       info.text = `¡${P.n} TOQUES!  ¡LA DEJASTE MAREADA!`; info.style.fill = '#A8F06A';
+      // récord de toques (como el mejor puntaje de AB2)
+      let best = 0; try { best = +(localStorage.getItem('gatos.panicBest') || 0); } catch (e) {}
+      if (P.bestT) { this.items = this.items.filter(q => q.o !== P.bestT); P.bestT.destroy(); P.bestT = null; }
+      const rec = P.n > best; if (rec) try { localStorage.setItem('gatos.panicBest', String(P.n)); } catch (e) {}
+      const rt = this.item(txt(rec ? '¡NUEVO RÉCORD!' : `MEJOR: ${best}`, rec ? 56 : 46, rec ? '#FFE27A' : '#C9D2FF'), W / 2 + 640, 830, this.t + 0.4, 'pop'); P.rec = rec;
       // premio: los hechizos ganados en fila
       const ks = Object.keys(loot), row = new Container(); ks.forEach((k, i) => { const tk = kinds.find(a => a[1] === k)[0], sp = new Sprite(S[tk]); sp.anchor.set(0.5); sp.scale.set(0.7); sp.x = (i - (ks.length - 1) / 2) * 210; row.addChild(sp);
         const n = txt('×' + loot[k], 70, '#FFFFFF'); n.anchor.set(0.5); n.position.set(sp.x + 65, 55); row.addChild(n); });
       this.item(row, W / 2 - 640, 640, this.t + 0.2);
-      this.btn(T.back, () => { SFX.whoosh(); this.showTitle(true); }, 0.8, W / 2 - 640, 1000, this.t + 0.6, true); P.res = {n: P.n, loot}; };
+      this.btn(T.back, back, 0.8, W / 2 - 640, 1000, this.t + 0.6, true); P.res = {n: P.n, loot}; };
   }
   sparkAt(x, y) { const ps = [];
     for (let i = 0; i < 5; i++) { const o = new Sprite(this.T.starSm), a = Math.random() * Math.PI * 2, v = 300 + Math.random() * 400; o.anchor.set(0.5); o.position.set(x, y); o.scale.set(0.4 + Math.random() * 0.4); this.box.addChild(o); ps.push({o, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 200, life: 0.45}); }
