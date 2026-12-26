@@ -144,8 +144,8 @@ export class Menus {
     this.soundBtn(W - 110, H - 110, 4.1);
     this.btn(this.T.hatBtn, () => { SFX.whoosh(); this.showHats('title'); }, 0.55, 110, H - 110, 4.1, this.newHats().length > 0);
     this.dailyBtn(300, H - 128, 4.2);
-    this.towerBtn(500, H - 110, 4.25);
-    this.panicBtn(690, H - 110, 4.3);
+    this.towerBtn(485, H - 110, 4.25);
+    this.panicBtn(655, H - 110, 4.3);
   }
 
   // ---------- selector de niveles ----------
