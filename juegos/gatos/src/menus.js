@@ -453,6 +453,7 @@ export class Menus {
       cnt.scale.set(Math.max(1, cnt.scale.x - dt * 2)); });
     const finish = () => { P.state = 'done'; bar.alpha = 0; const nP = Math.min(4, 1 + Math.floor(P.n / 20)), loot = {};
       for (let i = 0; i < nP; i++) { const [, k] = kinds[Math.floor(Math.random() * kinds.length)]; loot[k] = (loot[k] || 0) + 1; }
+      if (S.furTex) loot.fur = Math.max(1, Math.floor(P.n / 10));   // + mechones para los 3 gatos (1 por cada 10 toques)
       for (const k in loot) S.addSpell(k, loot[k]); this.gain = loot; SFX.win?.(); this.burst2(W / 2, 700);
       info.text = `¡${P.n} TOQUES!  ¡LA DEJASTE MAREADA!`; info.style.fill = '#A8F06A';
       // récord de toques (como el mejor puntaje de AB2)
@@ -461,7 +462,7 @@ export class Menus {
       const rec = P.n > best; if (rec) try { localStorage.setItem('gatos.panicBest', String(P.n)); } catch (e) {}
       const rt = this.item(txt(rec ? '¡NUEVO RÉCORD!' : `MEJOR: ${best}`, rec ? 56 : 46, rec ? '#FFE27A' : '#C9D2FF'), W / 2 + 640, 830, this.t + 0.4, 'pop'); P.rec = rec;
       // premio: los hechizos ganados en fila
-      const ks = Object.keys(loot), row = new Container(); ks.forEach((k, i) => { const tk = kinds.find(a => a[1] === k)[0], sp = new Sprite(S[tk]); sp.anchor.set(0.5); sp.scale.set(0.7); sp.x = (i - (ks.length - 1) / 2) * 210; row.addChild(sp);
+      const ks = Object.keys(loot), row = new Container(); ks.forEach((k, i) => { const tk = k === 'fur' ? 'furTex' : kinds.find(a => a[1] === k)[0], sp = new Sprite(S[tk]); sp.anchor.set(0.5); sp.scale.set(k === 'fur' ? 0.8 : 0.7); sp.x = (i - (ks.length - 1) / 2) * 210; row.addChild(sp);
         const n = txt('×' + loot[k], 70, '#FFFFFF'); n.anchor.set(0.5); n.position.set(sp.x + 65, 55); row.addChild(n); });
       this.item(row, W / 2 - 640, 640, this.t + 0.2);
       this.btn(T.back, back, 0.8, W / 2 - 640, 1000, this.t + 0.6, true); P.res = {n: P.n, loot}; };
