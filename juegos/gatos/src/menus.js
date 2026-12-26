@@ -303,6 +303,40 @@ export class Menus {
     this.dailyC = c;
   }
 
+  // ---------- INVENTARIO con premios que vuelan (AB2: al cobrar, los íconos salen en arco y caen en su casilla) ----------
+  // columna de casillas (ícono + número) en x; devuelve {k: casilla}. RW = {k: [textura, escala]}
+  invCol(RW, x = 1918, y0 = 360, d = 2.55, dy = 118) {
+    const S = this.o, T = this.T, slots = {};
+    const INV = {yarn: S.getYarn, bal: S.getBalloon, chi: S.getChili, ice: S.getIce, paw: S.getPaw, fur: S.furInfo ? () => Math.min(...['omi', 'mako', 'miu'].map(n => S.furInfo(n).xp)) : null};
+    T.invSlot = T.invSlot || tex(330, 150, k => { ART.rr(k, 8, 8, 314, 134, 60); k.fillStyle = 'rgba(31,34,64,0.62)'; k.fill(); k.lineWidth = 6; k.strokeStyle = 'rgba(255,255,255,0.28)'; k.stroke(); }, 1.5);
+    Object.keys(RW).filter(k => S[RW[k][0]] && INV[k]).forEach((k, i) => { const c = new Container(), bg = new Sprite(T.invSlot); bg.anchor.set(0.5); bg.scale.set(1 / 1.5 * 0.72); c.addChild(bg);
+      const ic = new Sprite(S[RW[k][0]]); ic.anchor.set(0.5); ic.scale.set(RW[k][1] * 0.62); ic.x = -50; c.addChild(ic);
+      const v = INV[k](), n = txt(k === 'fur' ? '' + v : '×' + v, 44, '#FFFFFF'); n.anchor.set(0, 0.5); n.position.set(-8, 6); c.addChild(n);
+      slots[k] = {k, c, ic, n, v, pend: 0, kick: 0, x, y: y0 + i * dy, sc: RW[k][1] * 0.62};
+      this.item(c, x, y0 + i * dy, d + i * 0.05, 'pop', 1); });
+    if (Object.keys(slots).length) this.tw.push(dt => { for (const k in slots) { const s = slots[k]; if (s.c.destroyed) return false; s.kick = Math.max(0, s.kick - dt * 4);
+      const p = Math.sin(s.kick * Math.PI); s.ic.scale.set(s.sc * (1 + 0.45 * p)); s.n.scale.set(1 + 0.3 * p); const f = s.kick > 0.05 ? '#A8F06A' : '#FFFFFF'; if (s.f !== f) { s.f = f; s.n.style.fill = f; } } });
+    return slots;
+  }
+  // un ícono que brota en (ax, ay), vuela en curva (bezier cuadrática) y cae en (tx, ty); land() al llegar
+  arcFly(tx0, sc0, sc1, ax, ay, tx, ty, delay, q, land, alive = () => true) {
+    const sp = new Sprite(tx0); sp.anchor.set(0.5); sp.position.set(ax, ay); sp.scale.set(0); this.box.addChild(sp); let v = -delay;
+    const cx = (ax + tx) / 2 + 40, cy = Math.min(ay, ty) - 260 - q * 18;
+    this.tw.push(dt => { if (sp.destroyed || !alive()) { sp.destroyed || sp.destroy(); return false; } v += dt;
+      if (v < 0) return true;
+      if (v < 0.16) { const u = v / 0.16; sp.scale.set(sc0 * backOut(u, 2.6)); sp.y = ay - 30 * u; return true; }   // brota
+      const u = clamp01((v - 0.16) / 0.5), e = u * u * (3 - 2 * u), a = 1 - e;
+      sp.x = a * a * ax + 2 * a * e * cx + e * e * tx; sp.y = a * a * (ay - 30) + 2 * a * e * cy + e * e * ty; sp.rotation = Math.sin(u * Math.PI) * 0.5 * (q % 2 ? -1 : 1); sp.scale.set(sc0 + (sc1 - sc0) * e);
+      if (u >= 1) { sp.destroy(); land(); return false; }
+      return true; });
+  }
+  // cada premio: hasta 5 copias que salen de (x0, y0) y caen en su casilla (la casilla brinca y suma de a poco)
+  flyInv(slots, RW, rw, x0, y0, d0 = 0.1, step = 150) { let j = 0;
+    for (const k in rw) { const s = slots[k]; if (!s) continue; const N = Math.min(5, rw[k]), per = rw[k] / N; s.pend += rw[k]; let left = rw[k];
+      for (let q = 0; q < N; q++) { const amt = q === N - 1 ? left : Math.round(per); left -= amt;
+        this.arcFly(this.o[RW[k][0]], RW[k][1] * 1.05, s.sc, x0 + j * step + (q - (N - 1) / 2) * 26, y0 + (q % 2) * 12, s.x - 50, s.y, d0 + j * 0.12 + q * 0.07, q,
+          () => { s.v += amt; s.pend -= amt; s.n.text = (k === 'fur' ? '' : '×') + s.v; s.kick = 1; SFX.pop?.(); if (!s.pend) this.burst2(s.x - 50, s.y); }, () => !s.c.destroyed); }
+      j++; } }
   // ---------- TORRE DE LA SUERTE (AB2 Tower of Fortune) ----------
   // Una subida gratis al día: 5 pisos, en cada uno 3 cajas de cartón. Escoges una: trae hechizos (más entre más alto)
   // o un RATÓN LADRÓN que se lleva todo el botín (el piso 1 nunca tiene ratón). Tras cada premio: ¡COBRAR! o ¡SUBIR!.
@@ -351,16 +385,24 @@ export class Menus {
     const c0 = S.cats[1], cat = new Sprite(c0.tex); cat.anchor.set(c0.ax, c0.ay);
     const catIt = this.item(cat, fx0 + 225, 1330, 2.7, 'pop', 120 / c0.tex.height); catIt.rotation = 0.15;
     // botín: pastilla abajo con los hechizos ganados en esta subida
-    const lootC = new Container(); this.item(lootC, W / 2 + 280, 1390, 2.5);
+    const LX = W / 2 + 200, LY = 1390, lootC = new Container(); this.item(lootC, LX, LY, 2.5); R.shown = {}; R.kick = {}; lootC.ic = {};
     const drawLoot = () => { lootC.removeChildren().forEach(o => o.destroy()); const ks = Object.keys(R.loot); const PW = Math.max(520, 220 + ks.length * 190);
       lootC.addChild(new Graphics().roundRect(-PW / 2, -70, PW, 140, 70).fill({color: 0x14163A, alpha: 0.6}).stroke({color: 0xFFFFFF, width: 4, alpha: 0.2}));
       const h = txt('BOTÍN', 48, '#FFE27A'); h.anchor.set(0.5); h.x = -PW / 2 + 110; lootC.addChild(h);
       if (!ks.length) { const e = txt('—', 50, '#8A90AA'); e.anchor.set(0.5); e.x = 60; lootC.addChild(e); }
-      ks.forEach((k, i) => { const sp = new Sprite(S[SPK[k][0]]); sp.anchor.set(0.5); sp.scale.set(SPK[k][1] * 0.62); sp.position.set(-PW / 2 + 290 + i * 190, 0); lootC.addChild(sp);
-        const n = txt('×' + R.loot[k], 46, SPK[k][2]); n.anchor.set(0, 0.5); n.position.set(sp.x + 34, 8); lootC.addChild(n); }); };
+      lootC.ic = {}; ks.forEach((k, i) => { const sp = new Sprite(S[SPK[k][0]]); sp.anchor.set(0.5); sp.scale.set(SPK[k][1] * 0.62); sp.position.set(-PW / 2 + 290 + i * 190, 0); lootC.addChild(sp);
+        const have = R.shown[k] || 0; sp.alpha = have ? 1 : 0.3;   // el número sube cuando el premio llega volando
+        const n = txt(have ? '×' + have : '', 46, R.kick[k] > 0.05 ? '#A8F06A' : SPK[k][2]); n.anchor.set(0, 0.5); n.position.set(sp.x + 34, 8); lootC.addChild(n);
+        lootC.ic[k] = {sp, n, x: LX + sp.x, sc: SPK[k][1] * 0.62}; }); };
+    // las casillas del botín brincan cuando les cae un premio
+    this.tw.push(dt => { if (lootC.destroyed) return false; for (const k in R.kick) { const L = lootC.ic[k]; R.kick[k] = Math.max(0, R.kick[k] - dt * 4); if (!L || L.sp.destroyed) continue;
+      const p = Math.sin(R.kick[k] * Math.PI); L.sp.scale.set(L.sc * (1 + 0.5 * p)); L.n.scale.set(1 + 0.35 * p); if (R.kick[k] <= 0.05 && L.n.style.fill !== SPK[k][2]) L.n.style.fill = SPK[k][2]; } });
+    const alive = () => this.tower === R && this.screen === 'tower';
     drawLoot();
-    const msg = this.item(txt(used ? '¡YA SUBISTE HOY!\nVUELVE MAÑANA' : '¡ELIGE UNA CAJA!', 70, used ? '#FFB04A' : '#FFFFFF'), W / 2 + 280, 420, 2.6);
-    const BX = [W / 2 - 140, W / 2 + 280, W / 2 + 700], BY = 840;
+    // INVENTARIO a la derecha: al cobrar, el botín vuela a sus casillas (como en las misiones)
+    const IRW = {}; kinds.forEach(k => { IRW[k] = [SPK[k][0], SPK[k][1] * 0.85]; }); const inv = this.invCol(IRW, 1918, 360, 2.6);
+    const msg = this.item(txt(used ? '¡YA SUBISTE HOY!\nVUELVE MAÑANA' : '¡ELIGE UNA CAJA!', 70, used ? '#FFB04A' : '#FFFFFF'), W / 2 + 200, 420, 2.6);
+    const BX = [W / 2 - 240, W / 2 + 170, W / 2 + 580], BY = 840;
     const setFloorLook = () => fl.forEach((c, i) => { c.base.texture = i < R.floor ? T.floor : i === R.floor ? T.floorOn : T.floorOff; });
     const pickPrize = f => { const fk = this.o.towerPrize; if (fk && kinds.includes(fk)) return {k: fk, n: fk === 'fur' ? GIVE[f] * 3 : GIVE[f]};   // (prueba: GAME.menus.o.towerPrize)
       const w = kinds.map(k => k === 'paw' ? 0.5 + f * 0.25 : 1), tot = w.reduce((a, b) => a + b, 0); let r = Math.random() * tot, i = 0; while ((r -= w[i]) > 0 && i < w.length - 1) i++; return {k: kinds[i], n: kinds[i] === 'fur' ? GIVE[f] * 3 : GIVE[f]}; };   // mechones: ×3 por caja (para los 3 gatos)
@@ -400,19 +442,29 @@ export class Menus {
       if (this.o.towerMouse != null) { B.mouse = !!this.o.towerMouse && R.floor > 0; if (B.mouse) B.prize = null; else if (!B.prize) B.prize = pickPrize(R.floor); }
       openBox(B, true); SFX.whoosh();
       setTimeout(() => { if (this.screen !== 'tower' || this.tower !== R) return;
-        if (B.mouse) { SFX.giggle?.(); msg.text = '¡UN RATÓN LADRÓN!\n¡SE LLEVÓ TU BOTÍN!'; msg.style.fill = '#FF8A7A'; R.loot = {}; drawLoot(); R.state = 'lost'; lootC.alpha = 0.5;
-          this.btn(T.back, back, 0.8, W / 2 + 280, 1180, this.t + 0.5); }
-        else { R.loot[B.prize.k] = (R.loot[B.prize.k] || 0) + B.prize.n; drawLoot(); SFX.star(Math.min(2, R.floor >> 1)); this.burst2(B.x, BY - 260);
-          if (R.floor === FLOORS - 1) { msg.text = '¡LLEGASTE A LA CIMA!'; msg.style.fill = '#A8F06A'; cash(); }
+        if (B.mouse) { SFX.giggle?.(); msg.text = '¡UN RATÓN LADRÓN!\n¡SE LLEVÓ TU BOTÍN!'; msg.style.fill = '#FF8A7A';
+          // el botín sale volando del BOTÍN y se lo traga la caja del ladrón
+          Object.keys(lootC.ic).forEach((k, i) => { const L = lootC.ic[k]; this.arcFly(S[SPK[k][0]], L.sc, L.sc * 0.5, L.x, LY, B.x, BY - 250, 0.05 + i * 0.1, i, () => SFX.pop?.(), alive); });
+          R.loot = {}; R.shown = {}; drawLoot(); R.state = 'lost'; lootC.alpha = 0.5;
+          this.btn(T.back, back, 0.8, W / 2 + 200, 1180, this.t + 0.5); }
+        else { const k = B.prize.k, N = Math.min(5, B.prize.n); let left = B.prize.n; R.loot[k] = (R.loot[k] || 0) + B.prize.n; drawLoot(); SFX.star(Math.min(2, R.floor >> 1)); this.burst2(B.x, BY - 260);
+          // el premio sale de la caja y cae en el BOTÍN (de a poquito; la casilla brinca y el número sube)
+          for (let q = 0; q < N; q++) { const amt = q === N - 1 ? left : Math.round(B.prize.n / N); left -= amt;
+            this.arcFly(S[SPK[k][0]], SPK[k][1] * 1.2, SPK[k][1] * 0.62, B.x + (q - (N - 1) / 2) * 34, BY - 250, lootC.ic[k].x, LY, 0.25 + q * 0.08, q,
+              () => { if (R.state === 'cashed') return; R.shown[k] = Math.min(R.loot[k] || 0, (R.shown[k] || 0) + amt); R.kick[k] = 1; drawLoot(); SFX.pop?.(); if (R.shown[k] === R.loot[k]) this.burst2(lootC.ic[k].x, LY); }, alive); }
+          if (R.floor === FLOORS - 1) { msg.text = '¡LLEGASTE A LA CIMA!'; msg.style.fill = '#A8F06A'; setTimeout(() => alive() && R.state === 'open' && cash(), 1300); }
           else { R.state = 'decide'; msg.text = R.floor === 0 ? '¿COBRAS O SUBES?\n(ARRIBA PUEDE HABER UN RATÓN)' : '¿COBRAS O SUBES?'; msg.style.fill = '#FFFFFF';
-            R.bC = this.btn(T.cobrar, () => cash(), 0.62, W / 2 + 60, 1185, this.t + 0.2); R.bS = this.btn(T.subir, () => up(), 0.62, W / 2 + 500, 1185, this.t + 0.3, true); } }
+            R.bC = this.btn(T.cobrar, () => cash(), 0.62, W / 2 - 20, 1185, this.t + 0.2); R.bS = this.btn(T.subir, () => up(), 0.62, W / 2 + 420, 1185, this.t + 0.3, true); } }
         // las otras cajas enseñan lo que traían (como AB2)
         setTimeout(() => { if (this.tower === R && this.screen === 'tower') R.boxes.filter(o => o !== B).forEach(o => openBox(o, false)); }, 500);
       }, 820); };
     const killBtns = () => { for (const b of [R.bC, R.bS]) if (b && !b.destroyed) { this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(a => a.o !== b); b.destroy(); } R.bC = R.bS = null; };
-    const cash = () => { killBtns(); R.state = 'cashed'; for (const k in R.loot) this.o.addSpell(k, R.loot[k]); this.gain = {...R.loot}; SFX.win?.(); this.burst2(W / 2 + 280, 1390);
+    const cash = () => { killBtns(); R.state = 'cashed'; for (const k in R.loot) this.o.addSpell(k, R.loot[k]); this.gain = {...R.loot}; SFX.win?.(); this.burst2(LX, LY); R.shown = {...R.loot}; drawLoot();
+      // el botín vuela del BOTÍN a la columna de inventario (cada casilla brinca y suma); el botín se apaga
+      const ks = Object.keys(R.loot); if (ks.length) this.flyInv(inv, IRW, R.loot, lootC.ic[ks[0]].x, LY - 10, 0.15, ks.length > 1 ? lootC.ic[ks[1]].x - lootC.ic[ks[0]].x : 190);
+      let fa = 0; this.tw.push(dt => { if (lootC.destroyed) return false; fa += dt; for (const k in lootC.ic) lootC.ic[k].sp.alpha = Math.max(0.35, 1 - fa * 1.2); return fa < 0.6; });
       msg.text = '¡BOTÍN COBRADO!'; msg.style.fill = '#A8F06A'; lootC.scale.set(1.12); this.tw.push(dt => { const s = lootC.scale.x - (lootC.scale.x - 1) * Math.min(1, dt * 6); lootC.scale.set(s); return Math.abs(s - 1) > 0.002; });
-      this.btn(T.back, back, 0.8, W / 2 + 280, 1180, this.t + 0.6, true); };
+      this.btn(T.back, back, 0.8, W / 2 + 200, 1180, this.t + 1.2, true); };
     const up = () => { killBtns(); R.floor++; setFloorLook(); SFX.whoosh(); msg.text = '¡ELIGE UNA CAJA!'; msg.style.fill = '#FFFFFF';
       const y0 = catIt.y, y1 = 1330 - R.floor * 205; let v = 0; this.tw.push(dt => { v += dt; const u = clamp01(v / 0.45); catIt.y = y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * 90; catIt.x = fx0 + 225; return u < 1; });
       deal(); };
@@ -421,7 +473,7 @@ export class Menus {
       // cajas cerradas (grises) con el reloj de la siguiente subida (a medianoche), como el contador de AB2
       BX.forEach((x, i) => { const c = new Container(), body = new Sprite(T.box), lid = new Sprite(T.lid); body.anchor.set(0.5, 0.62); lid.anchor.set(0.5); lid.y = -150; body.scale.set(1 / 1.5 * 1.25); lid.scale.set(1 / 1.5 * 1.25);
         c.addChild(body, lid); const lk = new Sprite(T.lock); lk.anchor.set(0.5); lk.scale.set(1 / 1.5); lk.y = -10; c.addChild(lk); body.tint = lid.tint = 0x9AA0B8; this.item(c, x, BY, 2.6 + i * 0.08); });
-      this.countdown('NUEVA SUBIDA EN', W / 2 + 280, 1185, 2.8); }
+      this.countdown('NUEVA SUBIDA EN', W / 2 + 200, 1185, 2.8); }
   }
   // ---------- ¡APACHURRA A LA JEFA! (AB2 King Pig Panic) ----------
   // Una vez al día: 10 s para tocar a la Rata Jefa lo más rápido posible. Cada toque la aplasta (squash, cara apretada,
@@ -610,31 +662,7 @@ export class Menus {
         const v = `NUEVAS EN ${dd ? dd + (dd > 1 ? ' DÍAS ' : ' DÍA ') : ''}${hh}:${String(Math.floor(l / 60) % 60).padStart(2, '0')}:${String(l % 60).padStart(2, '0')}`; if (v !== last) { last = v; tm.text = v; } }); }
     else this.countdown('NUEVAS MISIONES EN', W / 2, 1430, 3.0).alpha = 0.85;
     // INVENTARIO a la derecha (AB2: al cobrar, los premios vuelan en arco a su casilla y el contador sube de a uno)
-    const INV = {yarn: S.getYarn, bal: S.getBalloon, chi: S.getChili, ice: S.getIce, paw: S.getPaw, fur: S.furInfo ? () => Math.min(...['omi', 'mako', 'miu'].map(n => S.furInfo(n).xp)) : null}, slots = {};
-    T.invSlot = T.invSlot || tex(330, 150, k => { ART.rr(k, 8, 8, 314, 134, 60); k.fillStyle = 'rgba(31,34,64,0.62)'; k.fill(); k.lineWidth = 6; k.strokeStyle = 'rgba(255,255,255,0.28)'; k.stroke(); }, 1.5);
-    Object.keys(RW).filter(k => S[RW[k][0]] && INV[k]).forEach((k, i) => { const c = new Container(), bg = new Sprite(T.invSlot); bg.anchor.set(0.5); bg.scale.set(1 / 1.5 * 0.72); c.addChild(bg);
-      const ic = new Sprite(S[RW[k][0]]); ic.anchor.set(0.5); ic.scale.set(RW[k][1] * 0.62); ic.x = -50; c.addChild(ic);
-      const v = INV[k](), n = txt(k === 'fur' ? '' + v : '×' + v, 44, '#FFFFFF'); n.anchor.set(0, 0.5); n.position.set(-8, 6); c.addChild(n);
-      slots[k] = {c, ic, n, v, pend: 0, kick: 0, x: 1918, y: 360 + i * 118};
-      this.item(c, 1918, 360 + i * 118, 2.55 + i * 0.05, 'pop', 1); });
-    const setSlot = (s, k) => { s.n.text = (k === 'fur' ? '' : '×') + s.v; };
-    // cada premio: hasta 5 copias que salen del renglón, suben en arco y caen en su casilla (la casilla brinca y suma)
-    const fly = (rw, x0, y0, d0 = 0.1) => { let j = 0;
-      for (const k in rw) { const s = slots[k]; if (!s) continue; const N = Math.min(5, rw[k]), per = rw[k] / N; s.pend += rw[k]; let left = rw[k];
-        for (let q = 0; q < N; q++) { const sp = new Sprite(S[RW[k][0]]), sc0 = RW[k][1] * 1.05, sc1 = RW[k][1] * 0.62, ax = x0 + j * 150 + (q - (N - 1) / 2) * 26, ay = y0 + (q % 2) * 12;
-          const amt = q === N - 1 ? left : Math.round(per); left -= amt;
-          sp.anchor.set(0.5); sp.position.set(ax, ay); sp.scale.set(0); this.box.addChild(sp); let v = -(d0 + j * 0.12 + q * 0.07);
-          const cx = (ax + s.x) / 2 + 40, cy = Math.min(ay, s.y) - 260 - q * 18;
-          this.tw.push(dt => { if (sp.destroyed || s.c.destroyed) { sp.destroyed || sp.destroy(); return false; } v += dt;
-            if (v < 0) return true;
-            if (v < 0.16) { const u = v / 0.16; sp.scale.set(sc0 * backOut(u, 2.6)); sp.y = ay - 30 * u; return true; }   // brota
-            const u = clamp01((v - 0.16) / 0.5), e = u * u * (3 - 2 * u), a = 1 - e;   // vuela en curva (bezier cuadrática)
-            sp.x = a * a * ax + 2 * a * e * cx + e * e * (s.x - 50); sp.y = a * a * (ay - 30) + 2 * a * e * cy + e * e * s.y; sp.rotation = Math.sin(u * Math.PI) * 0.5 * (q % 2 ? -1 : 1); sp.scale.set(sc0 + (sc1 - sc0) * e);
-            if (u >= 1) { sp.destroy(); s.v += amt; s.pend -= amt; setSlot(s, k); s.kick = 1; SFX.pop?.(); if (!s.pend) this.burst2(s.x - 50, s.y); return false; }
-            return true; }); }
-        j++; } };
-    if (Object.keys(slots).length) this.tw.push(dt => { for (const k in slots) { const s = slots[k]; if (s.c.destroyed) return false; s.kick = Math.max(0, s.kick - dt * 4);
-      const p = Math.sin(s.kick * Math.PI); s.ic.scale.set(RW[k][1] * 0.62 * (1 + 0.45 * p)); s.n.scale.set(1 + 0.3 * p); const f = s.kick > 0.05 ? '#A8F06A' : '#FFFFFF'; if (s.f !== f) { s.f = f; s.n.style.fill = f; } } });
+    const slots = this.invCol(RW), fly = (rw, x0, y0, d0) => this.flyInv(slots, RW, rw, x0, y0, d0);
     const killB = b => { if (!b || b.destroyed) return; this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(a => a.o !== b); b.destroy(); };
     const addGain = rw => { this.gain = this.gain || {}; for (const k in rw) this.gain[k] = (this.gain[k] || 0) + rw[k]; };
     const claim = R => { const rw = claimQ(R.i); if (!rw) return; killB(R.b); R.b = null; addGain(rw);
