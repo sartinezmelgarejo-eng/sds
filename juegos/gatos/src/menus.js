@@ -196,8 +196,15 @@ export class Menus {
         const n = this.item(txt('×' + this.o[gk](), ST > 150 ? 56 : 50, col), cx + ST * 0.26, py + 4, 2.55 + i * 0.05); n.anchor.set(0.5);
         // recién ganado en la TORRE: "+n" verde que cae sobre el número y el ícono late (como AB2 al cobrar premios)
         const g = this.gain?.[{yarnTex: 'yarn', balloonTex: 'bal', chiliTex: 'chi', blizTex: 'ice', pawTex: 'paw'}[tk]];
-        if (g) { this.item(txt('+' + g, 50, '#A8F06A'), cx + ST * 0.1, py - 78, 2.9 + i * 0.12, 'drop'); const it = this.items.find(q => q.o === ic); if (it) it.pulse = true; } });
+        if (g) { this.item(txt('+' + g, 50, '#A8F06A'), cx + ST * 0.1, py - 78, (this.gainFrom ? 4.15 : 2.9) + i * 0.12, 'drop'); const it = this.items.find(q => q.o === ic); if (it) it.pulse = true;
+          // premio cobrado AQUÍ (MUNDO DORADO): el hechizo vuela desde el botón dorado hasta su casilla y el número sube al llegar
+          const gf = this.gainFrom; if (gf) { const v1 = this.o[gk](), ns = n.scale.x; n.text = '×' + (v1 - g); let kick = 0;
+            this.arcFly(this.o[tk], sc * 1.35, sc * (ST / 172), gf.x + (i - (SP.length - 1) / 2) * 130, gf.y, cx - ST * 0.21, py - 2, Math.max(0, 3.35 - this.t) + i * 0.14, i,
+              () => { n.text = '×' + v1; n.style.fill = '#A8F06A'; kick = 1; SFX.pop?.(); this.burst2(cx - ST * 0.21, py);
+                this.tw.push(dt => { if (n.destroyed) return false; kick = Math.max(0, kick - dt * 3); n.scale.set(ns * (1 + 0.35 * Math.sin(kick * Math.PI))); if (!kick) { n.style.fill = col; return false; } }); },
+              () => this.screen === 'select' && !n.destroyed); } } });
       this.gain = null; }
+    this.gainFrom = null;
     // flechas para cambiar de mundo (como las páginas de episodios de AB2)
     if (page > 0) this.btn(this.T.prevW, () => { SFX.whoosh(); this.showSelect(page - 1); }, 0.6, 110, 770, 2.6);
     if (page < WS.length - 1) this.btn(this.T.nextW, () => { SFX.whoosh(); this.showSelect(page + 1); }, 0.6, W - 110, 770, 2.6, worldOpen(page + 1));
@@ -759,7 +766,7 @@ export class Menus {
     g[p] = 1; try { localStorage.setItem('gatos.goldW', JSON.stringify(g)); } catch (e) {}
     const loot = {yarn: 1, bal: 1, chi: 1, ice: 1, paw: 1, fur: 10}; for (const k in loot) this.o.addSpell(k, loot[k]);
     this.goldWN = (this.goldWN || 0) + 1; SFX.canOpen?.(); SFX.win?.(); this.burst2(W - 600, 112);
-    this.gain = {...loot}; this.goldWMsg = p; setTimeout(() => { if (this.screen === 'select' && this.page === p) this.showSelect(p); }, 450); }
+    this.gain = {...loot}; this.gainFrom = {x: W / 2, y: 600}; this.goldWMsg = p; setTimeout(() => { if (this.screen === 'select' && this.page === p) this.showSelect(p); }, 450); }
   hatOpen(i, stars = this.totalStars()) { return this.o.allHats || (HAT_LIST[i][3] === 'gold' ? this.goldTotal() : stars) >= HAT_LIST[i][2]; }
   newHats() { let seen = []; try { seen = JSON.parse(localStorage.getItem('gatos.hatsSeen') || '[]'); } catch (e) {} const st = this.totalStars(); return HAT_LIST.filter((h, i) => HAT_LIST[i][2] > 0 && this.hatOpen(i, st) && !seen.includes(h[0])).map(h => h[0]); }
   hatIcon(h) {
