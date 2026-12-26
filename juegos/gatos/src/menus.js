@@ -509,9 +509,11 @@ export class Menus {
     const boss = new Sprite(S.bossFace(used ? 'blink' : 'laugh')); boss.anchor.set(0.5, 0.78);
     const BS = 1.75; this.item(boss, W / 2, 1180, 2.45, 'pop', BS);
     const info = this.item(txt(used ? '¡YA LA APACHURRASTE HOY!\nVUELVE MAÑANA' : '¡TÓCALA LO MÁS RÁPIDO QUE PUEDAS!\n10 SEGUNDOS', 58, used ? '#FFB04A' : '#FFFFFF'), W / 2, 330, 2.5);
-    const cnt = this.item(txt('0', 150, '#FFFFFF'), W / 2 + 640, 640, 2.6); cnt.alpha = used ? 0 : 1;
-    const lab = this.item(txt('TOQUES', 50, '#C9D2FF'), W / 2 + 640, 740, 2.6); lab.alpha = used ? 0 : 1;
-    { let best = 0; try { best = +(localStorage.getItem('gatos.panicBest') || 0); } catch (e) {} if (best && !used) P.bestT = this.item(txt(`MEJOR: ${best}`, 46, '#C9D2FF'), W / 2 + 640, 830, 2.7); }
+    const cnt = this.item(txt('0', 150, '#FFFFFF'), W / 2 + 560, 640, 2.6); cnt.alpha = used ? 0 : 1;
+    const lab = this.item(txt('TOQUES', 50, '#C9D2FF'), W / 2 + 560, 740, 2.6); lab.alpha = used ? 0 : 1;
+    { let best = 0; try { best = +(localStorage.getItem('gatos.panicBest') || 0); } catch (e) {} if (best && !used) P.bestT = this.item(txt(`MEJOR: ${best}`, 46, '#C9D2FF'), W / 2 + 560, 830, 2.7); }
+    // INVENTARIO a la derecha: el premio vuela a sus casillas al terminar
+    const IRW = {}; kinds.forEach(([tk, k]) => { IRW[k] = [tk, 0.36]; }); if (S.furTex) IRW.fur = ['furTex', 0.4]; const inv = this.invCol(IRW, 1918, 360, 2.6);
     // barra de tiempo
     const bar = new Graphics(); this.item(bar, W / 2, 460, 2.6); bar.alpha = 0;
     const drawBar = u => bar.clear().roundRect(-500, -26, 1000, 52, 26).fill(0x14163A).roundRect(-494, -20, 988 * Math.max(0, u), 40, 20).fill(u > 0.3 ? 0xFFC93C : 0xFF6A4A).roundRect(-500, -26, 1000, 52, 26).stroke({color: 0x1F2240, width: 8});
@@ -543,11 +545,14 @@ export class Menus {
       let best = 0; try { best = +(localStorage.getItem('gatos.panicBest') || 0); } catch (e) {}
       if (P.bestT) { this.items = this.items.filter(q => q.o !== P.bestT); P.bestT.destroy(); P.bestT = null; }
       const rec = P.n > best; if (rec) try { localStorage.setItem('gatos.panicBest', String(P.n)); } catch (e) {}
-      const rt = this.item(txt(rec ? '¡NUEVO RÉCORD!' : `MEJOR: ${best}`, rec ? 56 : 46, rec ? '#FFE27A' : '#C9D2FF'), W / 2 + 640, 830, this.t + 0.4, 'pop'); P.rec = rec;
+      const rt = this.item(txt(rec ? '¡NUEVO RÉCORD!' : `MEJOR: ${best}`, rec ? 56 : 46, rec ? '#FFE27A' : '#C9D2FF'), W / 2 + 560, 830, this.t + 0.4, 'pop'); P.rec = rec;
       // premio: los hechizos ganados en fila
       const ks = Object.keys(loot), row = new Container(); ks.forEach((k, i) => { const tk = k === 'fur' ? 'furTex' : kinds.find(a => a[1] === k)[0], sp = new Sprite(S[tk]); sp.anchor.set(0.5); sp.scale.set(k === 'fur' ? 0.8 : 0.7); sp.x = (i - (ks.length - 1) / 2) * 210; row.addChild(sp);
         const n = txt('×' + loot[k], 70, '#FFFFFF'); n.anchor.set(0.5); n.position.set(sp.x + 65, 55); row.addChild(n); });
       this.item(row, W / 2 - 640, 640, this.t + 0.2);
+      // los premios brotan de la fila y vuelan en arco a la columna de inventario (la fila se apaga)
+      this.flyInv(inv, IRW, loot, W / 2 - 640 - (ks.length - 1) / 2 * 210, 630, 0.75, 210);
+      let fa = -0.75; this.tw.push(dt => { if (row.destroyed) return false; fa += dt; if (fa > 0) row.alpha = Math.max(0.4, 1 - fa * 1.2); return fa < 0.6; });
       this.btn(T.back, back, 0.8, W / 2 - 640, 1000, this.t + 0.6, true); P.res = {n: P.n, loot}; };
   }
   // ---------- MISIONES DEL DÍA (AB2 Daily Quests) ----------
