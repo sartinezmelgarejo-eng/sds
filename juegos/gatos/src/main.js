@@ -2904,7 +2904,7 @@ async function main() {
     if (win) { const g = {}; for (const n of shotCats) g[n] = (g[n] || 0) + 2 + stars; for (const q of [...(onSling ? [onSling] : []), ...queue]) g[q.name] = (g[q.name] || 0) + 1;
       furGain = ['mako', 'omi', 'miu'].filter(n => g[n]).map(n => { const before = furInfo(n); fur[n] = Math.min(FUR_XP[FUR_XP.length - 1], (fur[n] || 0) + g[n]); return {i: ['mako', 'omi', 'miu'].indexOf(n), n: g[n], from: before.xp, to: fur[n], xp: FUR_XP}; });
       try { localStorage.setItem(FUR_KEY, JSON.stringify(fur)); } catch (e) {} }
-    ui.show({fur: furGain, win, stars, score, best: Math.max(win && !daily ? score : 0, prev?.score || 0), record: record && !daily, name: daily ? (daily.mod ? `${MOD_TXT[daily.mod]} · ${levelId}` : `RETO DEL DÍA · ${level.name}`) : final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final && !daily, final: final && !daily, modTex: daily?.mod ? modTexs()[daily.mod] : null, modRing: {ice: 0xCFEFFF, tnt: 0xFFC9A0, dark: 0xB8C0F0}[daily?.mod] || 0xFFE9B0, daily: daily ? {first: !!dFirst, cat: DAILY_CATS.indexOf(daily.cat), streak: dI?.next || 0} : null, rewardN: rwN, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex, paw: pawCardTex}[reward] : null, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA', paw: 'ZARPAZO'}[reward] || 'ESTAMBRE'});
+    ui.show({fur: furGain, win, stars, score, best: Math.max(win && !daily ? score : 0, prev?.score || 0), record: record && !daily, name: daily ? (daily.mod ? `${MOD_TXT[daily.mod]} · ${levelId}` : `RETO DEL DÍA · ${level.name}`) : final ? '¡RECUPERARON TODO EL ATÚN!' : level.name, hasNext: !final && !daily, final: final && !daily, modTex: daily?.mod ? modTexs()[daily.mod] : null, modRing: {ice: 0xCFEFFF, tnt: 0xFFC9A0, dark: 0xB8C0F0}[daily?.mod] || 0xFFE9B0, daily: daily ? {first: !!dFirst, cat: DAILY_CATS.indexOf(daily.cat), streak: dI?.next || 0} : null, rewardN: rwN, reward: reward ? {yarn: yarnTex[5], balloon: balloonTex, chili: chiliTex, ice: blizTex, paw: pawCardTex}[reward] : null, gold: win && goldRun, goldTex: goldCanTex, goldGlow: goldTex, rewardName: {balloon: 'GLOBOS', chili: 'CHILE', ice: 'VENTISCA', paw: 'ZARPAZO'}[reward] || 'ESTAMBRE'});
   }
   // compat. con la prueba anterior: GAME.launch(vx, vy) dispara el gato que esté en la resortera
   function launch(vx, vy) { ui.closeCard(true); if (state === 'ready') { tutDone = true; sling.held = false; sling.pouch = {...sling.rest}; shoot({x: vx, y: vy}); } }
@@ -4786,10 +4786,11 @@ async function main() {
     k.fillStyle = g; k.fillRect(0, 0, 150, 150); }, 1.5);
   const goldCanTex = canvasTex(120, 110, k => ART.can(k, 14, 18, 92, 76, {tuna: true, gold: true, seed: 3}), 1.5);
   const glintTex = canvasTex(48, 48, k => { k.fillStyle = '#FFFFFF'; k.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 5 : 23; k.lineTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r); } k.closePath(); k.fill(); }, 1.5);
-  let gold = null, goldN = 0, goldEye = null, goldWarnN = 0;   // goldEye: el gato va directo a la lata → los ratones voltean a verla
+  let gold = null, goldN = 0, goldEye = null, goldWarnN = 0, goldRun = null;   // goldRun: la lata de ESTE intento ('new' = primera vez, 'old' = ya la tenías) → la muestra el panel de victoria
+    // goldEye: el gato va directo a la lata → los ratones voltean a verla
   function dropGold() { if (gold) { gold.c.destroy({children: true}); gold = null; } }
   function placeGold(R) {
-    dropGold(); if (daily || isBoss() || R.gold === false) return;
+    goldRun = null; dropGold(); if (daily || isBoss() || R.gold === false) return;
     const h = dayHash("oro" + levelId), G = GRAVITY * 1e6, V = V_MAX * 0.95;   // con ~95 % del estirón: secreto difícil pero no imposible
     let x = R.gold?.x, hg = R.gold?.y;
     if (x == null) { x = Math.round(Math.min(LEVEL_W - 220, Math.max(SLING.x + 1500, fortX + (h % 420) - 210)));
@@ -4849,7 +4850,7 @@ async function main() {
   }
   // niveles que tienen lata: todos menos el del jefe y los que dicen "gold": false
   const goldable = id => { const L = levels[id]; return !!L && L.gold !== false && ![L, ...(L.rooms || [])].some(R => R.blocks.some(b => b.patrol)); };
-  function takeGold(f) { const G = gold, first = !G.got, x = G.x, y = G.c.y; G.take = {t: 0}; goldN++; questProg('gold');
+  function takeGold(f) { const G = gold, first = !G.got, x = G.x, y = G.c.y; G.take = {t: 0}; goldN++; goldRun = first ? 'new' : (goldRun || 'old'); questProg('gold');
     // los ratones despiertos se lamentan: ¡era SU lata de oro! (el más cercano lo grita, los demás se agarran la cabeza)
     const ms = dyn.filter(d => d.mat === 'mouse' && !d.dead && !d.zz).sort((a, b) => Math.abs(a.body.position.x - x) - Math.abs(b.body.position.x - x));
     if (ms[0]) setTimeout(() => { if (!ms[0].dead) { say(ms[0], first ? ['¡NUESTRA LATA DE ORO!', '¡ESA ERA NUESTRA!', '¡NOOO, EL ORO!'][goldN % 3] : '¡OTRA VEZ NO!', 1.8); SFX.squeak?.(); } }, 350);

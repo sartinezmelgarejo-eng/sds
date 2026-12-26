@@ -260,6 +260,11 @@ export class UI {
     if (r.win && r.reward) { const g = add(new Container(), 400, 40), y = new Sprite(r.reward); y.anchor.set(0.5); y.scale.set(r.rewardName === 'GLOBOS' ? 0.72 : r.rewardName === 'CHILE' ? 0.8 : 0.95); y.rotation = 0.15;
       const p1 = txt('+' + (r.rewardN || 1), 64, '#FFE27A'); p1.anchor.set(0.5); p1.position.set(r.rewardName === 'GLOBOS' ? 78 : 62, r.rewardName === 'GLOBOS' ? -62 : -52); const nm = txt(r.rewardName || 'ESTAMBRE', 34, {GLOBOS: '#FFC8DC', CHILE: '#FFC9A8', VENTISCA: '#CDEFFF', ZARPAZO: '#FFE2B8'}[r.rewardName] || '#E2CCFF'); nm.anchor.set(0.5); nm.position.set(0, 92);
       g.addChild(y, p1, nm); A.push({o: g, t0: 0.9 + r.stars * 0.55 + 0.45, dur: 0.45, k: 'pop', s: 1, reward: true}); }
+    // LATA DORADA atrapada en este intento: insignia con halo que gira, a la derecha (debajo del premio si lo hay); 'new' = recién encontrada
+    if (r.win && r.gold && r.goldTex && !r.final) { const g = add(new Container(), 405, r.reward ? 215 : 40), h = new Sprite(r.goldGlow), c = new Sprite(r.goldTex);
+      h.anchor.set(0.5); h.scale.set(1.5); h.blendMode = 'add'; h.hk = r.reward ? 0.75 : 1; c.anchor.set(0.5); c.scale.set(r.reward ? 0.72 : 0.95); c.rotation = -0.12; c.y = r.reward ? -8 : 0;
+      const t = txt(r.gold === 'new' ? '¡LATA DORADA!' : 'LATA DORADA', r.reward ? 30 : 34, r.gold === 'new' ? '#FFE27A' : '#E8D9A8'); t.anchor.set(0.5); t.y = r.reward ? 52 : 74;
+      g.addChild(h, c, t); A.push({o: g, t0: 0.9 + r.stars * 0.55 + (r.reward ? 0.75 : 0.45), dur: 0.45, k: 'pop', s: 1, reward: true, y0: r.reward ? 215 : 40, halo: h}); }
     // MECHONES (nivel de cada gato, AB2): columna a la izquierda del panel; las barras se llenan después de las estrellas y al llenarse ¡NIVEL n!
     this.furRows = [];
     if (r.win && r.fur && r.fur.length && this.cats.length) {
@@ -372,7 +377,7 @@ export class UI {
         a.o.scale.set(a.s * (2.6 - 1.6 * backOut(v, 2.4))); a.o.alpha = Math.min(1, v * 3);
         if (u >= 1 && !a.done) { a.done = true; SFX.star(a.i); this.burst(a.o.x, a.o.y); if (a.i === 2) this.confettiPop(); }
       }
-      if (u >= 1 && a.reward) { if (!a.done) { a.done = true; SFX.pop(); SFX.star(2); this.burst(a.o.x, a.o.y); } a.o.rotation = Math.sin((t - a.t0) * 2.6) * 0.07; a.o.y = 40 - Math.abs(Math.sin((t - a.t0) * 2.6)) * 10; }
+      if (u >= 1 && a.reward) { if (!a.done) { a.done = true; SFX.pop(); SFX.star(2); this.burst(a.o.x, a.o.y); } a.o.rotation = Math.sin((t - a.t0) * 2.6) * 0.07; a.o.y = (a.y0 ?? 40) - Math.abs(Math.sin((t - a.t0) * 2.6)) * 10; if (a.halo) { a.halo.alpha = 0.65 + 0.35 * Math.sin((t - a.t0) * 4); a.halo.scale.set((1.45 + 0.12 * Math.sin((t - a.t0) * 4)) * (a.halo.hk || 1)); } }
       if (u > 1 && a.pulse) a.o.scale.set(a.s * (1 + Math.sin((t - a.t0) * 5) * 0.045));
       if (u > 1 && a.cheer != null) { const c = (t * 1.6 + a.cheer * 0.33) % 1, h = c < 0.45 ? Math.sin(c / 0.45 * Math.PI) : 0;
         a.o.y = a.y0 - h * 70; const sq = c < 0.45 ? 1 + h * 0.06 : 1 - Math.sin((c - 0.45) / 0.55 * Math.PI) * 0.07; a.o.scale.set(a.s / Math.sqrt(sq), a.s * sq); a.o.rotation = h * (a.cheer - 1) * 0.12; }
