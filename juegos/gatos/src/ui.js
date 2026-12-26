@@ -260,6 +260,20 @@ export class UI {
     if (r.win && r.reward) { const g = add(new Container(), 400, 40), y = new Sprite(r.reward); y.anchor.set(0.5); y.scale.set(r.rewardName === 'GLOBOS' ? 0.72 : r.rewardName === 'CHILE' ? 0.8 : 0.95); y.rotation = 0.15;
       const p1 = txt('+' + (r.rewardN || 1), 64, '#FFE27A'); p1.anchor.set(0.5); p1.position.set(r.rewardName === 'GLOBOS' ? 78 : 62, r.rewardName === 'GLOBOS' ? -62 : -52); const nm = txt(r.rewardName || 'ESTAMBRE', 34, {GLOBOS: '#FFC8DC', CHILE: '#FFC9A8', VENTISCA: '#CDEFFF', ZARPAZO: '#FFE2B8'}[r.rewardName] || '#E2CCFF'); nm.anchor.set(0.5); nm.position.set(0, 92);
       g.addChild(y, p1, nm); A.push({o: g, t0: 0.9 + r.stars * 0.55 + 0.45, dur: 0.45, k: 'pop', s: 1, reward: true}); }
+    // MECHONES (nivel de cada gato, AB2): columna a la izquierda del panel; las barras se llenan después de las estrellas y al llenarse ¡NIVEL n!
+    this.furRows = [];
+    if (r.win && r.fur && r.fur.length && this.cats.length) {
+      const t0 = 0.9 + r.stars * 0.55 + 0.35, X = -470, BW = 190, Y0 = r.final ? -300 : 26 + (3 - r.fur.length) * 33;
+      const hd = add(txt('MECHONES', 28, '#FFD9A8'), X - 75, Y0 - 58); hd.anchor.set(0, 0.5); A.push({o: hd, t0: t0 - 0.1, dur: 0.3, k: 'pop'});
+      r.fur.forEach((f, j) => { const row = add(new Container(), X, Y0 + j * 66), c = this.cats[f.i];
+        const face = new Sprite(c.tex); face.anchor.set(c.ax, c.ay); face.scale.set(0.15); face.position.set(-34, 14); row.addChild(face);
+        const bg = new Graphics().roundRect(10, 2, BW, 24, 12).fill(0x14163A).stroke({color: 0x0A0B22, width: 4}); row.addChild(bg);
+        const fill = new Graphics(); row.addChild(fill);
+        const lvT = txt('', 30, '#FFFFFF'); lvT.anchor.set(0, 0.5); lvT.position.set(12, -20); row.addChild(lvT);
+        const plus = txt('+' + f.n, 30, '#FFE27A'); plus.anchor.set(1, 0.5); plus.position.set(BW + 10, -20); row.addChild(plus);
+        const F = {row, fill, lvT, face, f, t0: t0 + 0.2 + j * 0.22, BW, lv: 0, cur: f.from, pop: 0};
+        this.furRows.push(F); this.furDraw(F); A.push({o: row, t0: t0 + j * 0.12, dur: 0.35, k: 'pop'}); });
+    }
     // puntaje que cuenta
     this.scoreTxt = add(txt('0', 110, '#FFFFFF'), 0, 262); this.scoreTxt.anchor.set(0.5); A.push({o: this.scoreTxt, t0: 0.35, dur: 0.3, k: 'pop'});
     this.bestTxt = add(txt(r.daily ? (r.win ? (r.daily.first ? (r.daily.streak > 1 ? `¡RACHA DE ${r.daily.streak} DÍAS SEGUIDOS!` : '¡VUELVE MAÑANA POR OTRO RETO!') : 'EL PREMIO DEL RETO ES UNO AL DÍA') : '¡INTÉNTALO OTRA VEZ!') : r.record ? '¡NUEVO RÉCORD!' : `MEJOR: ${r.best.toLocaleString('en-US')}`, 42, r.daily ? '#FFE2B8' : r.record ? '#A8F06A' : '#C9D2FF'), 0, 392); this.bestTxt.anchor.set(0.5);
@@ -274,6 +288,13 @@ export class UI {
     A.forEach(a => { a.s = a.s ?? 1; if (a.k !== 'star') a.o.scale.set(0); });
     this.sparks = [];
   }
+  furLvOf(xp, X) { let l = 1; while (l < X.length && xp >= X[l]) l++; return l; }
+  furDraw(F) { const X = F.f.xp, l = this.furLvOf(F.cur, X), max = l >= X.length, a = X[l - 1], b = X[l] ?? a, k = max ? 1 : (F.cur - a) / (b - a);
+    if (l !== F.lv) { if (F.lv) { F.pop = 0.45; SFX.star(2); this.burst(F.row.x + 100, F.row.y); } F.lv = l; F.lvT.text = max ? 'NIVEL MÁX' : (F.lv0 ? '¡NIVEL ' + l + '!' : 'NIVEL ' + l); F.lvT.style.fill = max ? '#FFB020' : F.lv0 ? '#A8F06A' : '#FFFFFF'; } F.lv0 = F.lv0 || l;
+    F.fill.clear(); if (k > 0.01) F.fill.roundRect(12, 4, (F.BW - 4) * k, 20, 10).fill(max ? 0xFFB020 : 0xFFC46A).roundRect(16, 6, Math.max(0, (F.BW - 12) * k), 6, 3).fill({color: 0xFFFFFF, alpha: 0.45}); }
+  updFur(t, dt) { for (const F of this.furRows || []) { const u = clamp01((t - F.t0) / 0.9), e = 1 - Math.pow(1 - u, 2), cur = F.f.from + (F.f.to - F.f.from) * e;
+      if (u > 0 && Math.abs(cur - F.cur) > 0.01) { F.cur = cur; this.furDraw(F); if (!F.tick || t - F.tick > 0.09) { F.tick = t; SFX.pop?.(); } }
+      if (F.pop > 0) { F.pop = Math.max(0, F.pop - dt); const p = F.pop / 0.45; F.lvT.scale.set(1 + Math.sin(p * Math.PI) * 0.5); F.face.y = 14 - Math.sin(p * Math.PI) * 26; F.face.rotation = Math.sin(p * Math.PI * 2) * 0.2; } } }
   updateCan(c, t, dt) {
     const u = t - c.tOpen, o = c.o, S = c.s, r0 = c.r0 || 0;
     if (u < 0 && u > -0.4) { const w = 1 + u / 0.4; o.rotation = r0 + Math.sin(t * 46) * 0.07 * w; o.scale.set(S * (1 + w * 0.04), S * (1 - w * 0.04)); } // tiembla antes de abrirse
@@ -357,6 +378,7 @@ export class UI {
       if (u > 1 && a.laugh) { a.o.rotation = Math.sin(t * 14) * 0.06; a.o.y = -90 - Math.abs(Math.sin(t * 7)) * 18; }
     }
     for (const c of this.cans) this.updateCan(c, t, dt);
+    this.updFur(t, dt);
     // puntaje cuenta de 0 al total
     const cu = clamp01((t - 0.4) / 1.1); this.scoreTxt.text = Math.round(this.r.score * (1 - Math.pow(1 - cu, 3))).toLocaleString('en-US');
     if (this.confetti) { // confeti: cae sin parar sobre el panel final; en 3 estrellas sale disparado de las esquinas (cañones)

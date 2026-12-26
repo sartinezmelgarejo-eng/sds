@@ -513,6 +513,14 @@ export class Menus {
     this.item(pose, 640, 860, quick === 1 ? 3.2 : 2.5, 'pose', 560 / c.tex.width, {ci});
     this.item(txt(CAT_INFO[ci][1], 110, CAT_INFO[ci][3]), 640, 1290, 2.55, 'drop');
     this.item(txt(CAT_INFO[ci][2], 46, '#C9D2FF'), 640, 1390, 2.6);
+    // nivel del gato (mechones que junta al ganar; cada nivel da +2 % de puntos en su turno)
+    if (this.o.furInfo) { const F = this.o.furInfo(cat), row = new Container(), BW = 300, k = F.max ? 1 : (F.xp - F.a) / (F.b - F.a);
+      const lv = txt(F.max ? 'NIVEL MÁX' : 'NIVEL ' + F.lv, 46, F.max ? '#FFB020' : '#FFFFFF'); lv.anchor.set(1, 0.5); lv.x = -BW / 2 - 24; row.addChild(lv);
+      const g = new Graphics().roundRect(-BW / 2, -18, BW, 36, 18).fill(0x14163A).stroke({color: 0x0A0B22, width: 5});
+      if (k > 0.01) g.roundRect(-BW / 2 + 3, -15, (BW - 6) * k, 30, 15).fill(F.max ? 0xFFB020 : 0xFFC46A).roundRect(-BW / 2 + 9, -12, Math.max(0, (BW - 18) * k), 9, 4).fill({color: 0xFFFFFF, alpha: 0.45});
+      row.addChild(g); const bt = txt(`+${(F.lv - 1) * 2}% PUNTOS`, 40, '#A8F06A'); bt.anchor.set(0, 0.5); bt.x = BW / 2 + 24; row.addChild(bt);
+      if (!F.max) { const n = txt(`${F.xp - F.a}/${F.b - F.a}`, 26, '#FFE2B8', 0.22); n.anchor.set(0.5); n.y = 1; row.addChild(n); }
+      this.item(row, 640, 1468, 2.65); }
     this.hs = {pose, ci, hop: -1, swap: null, sparks: []};
     // pestañas de los 3 gatos (columna izquierda): la del gato elegido brilla
     CAT_INFO.forEach(([n], i) => {
