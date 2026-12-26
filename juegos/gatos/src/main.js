@@ -2007,10 +2007,10 @@ async function main() {
   // decisión tomada (revisar con Samuel): 3 misiones nuevas cada día (elegidas por la fecha), de fácil a difícil; cada una se COBRA
   // en su panel (mechones o hechizos) y al cobrar las 3 se abre la caja de bono (zarpazo + mechones). Cuentan en cualquier nivel y en el reto.
   const QUEST_KEY = 'gatos.quests', QCATS = {mako: 'MAKO', omi: 'OMI', miu: 'MIU'};
-  const QUEST_POOL = {mice: [12, 18, 25], jar: [8, 12, 16], box: [12, 18, 25], can: [5, 8, 12], win: [2, 3, 4], star3: [1, 1, 2], cat: [4, 6, 8], power: [4, 6, 8], spell: [1, 1, 2]};
+  const QUEST_POOL = {mice: [12, 18, 25], jar: [8, 12, 16], box: [12, 18, 25], can: [5, 8, 12], win: [2, 3, 4], star3: [1, 1, 2], cat: [4, 6, 8], power: [4, 6, 8], spell: [1, 1, 2], multi: [1, 2, 3]};
   const QUEST_RW = [{fur: 4}, {yarn: 1}, {chi: 1}, {bal: 1}, {ice: 1}];
   const questTxt = o => ({mice: `TUMBA ${o.n} RATONES`, jar: `ROMPE ${o.n} FRASCOS`, box: `ROMPE ${o.n} CAJAS DE CARTÓN`, can: `TRUENA ${o.n} LATAS`, win: `GANA ${o.n} NIVELES`,
-    star3: o.n > 1 ? `GANA ${o.n} NIVELES CON 3 ESTRELLAS` : 'GANA UN NIVEL CON 3 ESTRELLAS', cat: `LANZA A ${QCATS[o.cat]} ${o.n} VECES`, power: `USA ${o.n} PODERES EN EL AIRE`, spell: o.n > 1 ? `USA ${o.n} HECHIZOS` : 'USA UN HECHIZO'})[o.k];
+    star3: o.n > 1 ? `GANA ${o.n} NIVELES CON 3 ESTRELLAS` : 'GANA UN NIVEL CON 3 ESTRELLAS', cat: `LANZA A ${QCATS[o.cat]} ${o.n} VECES`, power: `USA ${o.n} PODERES EN EL AIRE`, spell: o.n > 1 ? `USA ${o.n} HECHIZOS` : 'USA UN HECHIZO', multi: o.n > 1 ? `TUMBA 2 RATONES DE UN TIRO (${o.n} VECES)` : 'TUMBA 2 RATONES DE UN SOLO TIRO'})[o.k];
   let questS = null;
   function genQuests(date) {
     const h = dayHash('misiones' + date), ks = Object.keys(QUEST_POOL).filter(k => k !== 'spell' || yarnInv + balInv + chiInv + iceInv + pawInv > 0), q = [];
@@ -2023,7 +2023,8 @@ async function main() {
     try { const s = JSON.parse(localStorage.getItem(QUEST_KEY) || 'null'); if (s?.date === D && s.q?.length === 3) return questS = s; } catch (e) {}
     questS = genQuests(D); saveQuests(); return questS; };
   const saveQuests = () => { try { localStorage.setItem(QUEST_KEY, JSON.stringify(questS)); } catch (e) {} };
-  function questProg(k, n = 1, cat = null) { const Q = quests(); let ch = false;
+  let multiOk = false;   // el turno fue un tiro de gato (no un hechizo) → cuenta para 'multi'
+  function questProg(k, n = 1, cat = null) { if (k === 'spell') multiOk = false; else if (k === 'cat') multiOk = true; const Q = quests(); let ch = false;
     for (const o of Q.q) { if (o.k !== k || (o.cat && o.cat !== cat) || o.p >= o.n) continue; o.p = Math.min(o.n, o.p + n); ch = true; if (o.p >= o.n) questToast(o); }
     if (ch) saveQuests(); }
   const QUEST_BONUS = {paw: 1, fur: 8};
@@ -2862,6 +2863,7 @@ async function main() {
   // fin de turno: ¿ganó? ¿se acabaron los gatos? si no, el siguiente
   function endTurn() {
     endT = 0;
+    if (turnKills >= 2 && multiOk) questProg('multi'); multiOk = false;   // misión: 2+ ratones de un solo tiro
     const cleared = !dyn.some(d => d.mat === 'mouse' || d.mat === 'robot'), bonus = cleared && roomBonus();
     if (cleared && roomIdx < rooms().length - 1) { nextRoom(bonus); return; }
     if (cleared) { state = 'win'; if (dark.on && !dark.back) { dark.back = dark.t; SFX.click(); } if (bonus) endT = stampT - 1.3; endT0 = false; SFX.duck(levelId === LEVELS[LEVELS.length - 1] ? 6 : 4); (levelId === LEVELS[LEVELS.length - 1] ? SFX.fanfare : SFX.win)(); return; }

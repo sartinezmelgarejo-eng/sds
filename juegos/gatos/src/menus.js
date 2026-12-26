@@ -499,6 +499,7 @@ export class Menus {
       else if (o.k === 'win') put(T.tuna, 118, 0, 4, 0.1);
       else if (o.k === 'star3') { put(T.starOn, 62, -44, 14, -0.2); put(T.starOn, 62, 44, 14, 0.2); put(T.starOn, 78, 0, -14); }
       else if (o.k === 'power') put(T.qPow, 120);
+      else if (o.k === 'multi' && I.mice) { put(I.mice, 84, -30, 14, -0.25); put(I.mice, 84, 30, -8, 0.2); }
       else if (I[o.k]) put(I[o.k], o.k === 'mice' ? 118 : 112, 0, o.k === 'mice' ? 4 : 0, o.k === 'mice' ? 0 : 0.08);
     return c; }
   showQuests(from = this.questFrom || 'select') {
