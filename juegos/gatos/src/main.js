@@ -2046,7 +2046,7 @@ async function main() {
     const [a, b] = lvGain[name]; delete lvGain[name]; const t = c.lvB.children[1]; t.text = String(a);
     const bc = bigCats[['mako', 'omi', 'miu'].indexOf(name)];
     gainPush({c, face: bc && {tex: bc.tex, blink: bc.blink}, name, tex: tuftTex, fs: 0.32, big: 0.62, hold: 1.7, lab: '¡' + name.toUpperCase() + ' SUBE DE NIVEL!', labAt: 'b', at: () => c.lvB.getGlobalPosition(), kick: c.lvB, after: '¡NIVEL ' + b + '!', afterCol: "#FFE27A", afterDx: 40, wait: 0.5,
-      landF: () => { t.text = String(b); t.style.fill = '#FFE27A'; lvUpN++; if (b >= FUR_XP.length) { const bg = c.lvB.children[0]; bg.clear(); bg.roundRect(-22, -20, 44, 44, 12).fill(0x10122E); bg.roundRect(-22, -24, 44, 44, 12).fill(0xFFB020).stroke({color: 0x10122E, width: 5}); } },
+      landF: () => { t.text = String(b); t.style.fill = '#FFE27A'; lvUpN++; if (!c.gone && !c.grr) c.joy = {t: -0.25}; if (b >= FUR_XP.length) { const bg = c.lvB.children[0]; bg.clear(); bg.roundRect(-22, -20, 44, 44, 12).fill(0x10122E); bg.roundRect(-22, -24, 44, 44, 12).fill(0xFFB020).stroke({color: 0x10122E, width: 5}); } },
       done: () => { t.style.fill = '#FFFFFF'; }});
   }
   function clearDeck() { for (const c of cards.values()) c.destroy({children: true}); cards.clear(); }
