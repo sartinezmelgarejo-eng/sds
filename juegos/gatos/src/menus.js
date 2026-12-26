@@ -668,13 +668,20 @@ export class Menus {
     this.btn(this.T.retry, () => { this.hide(); this.o.onRetry(); }, 0.62, cx, 1010, 2.55);
     this.soundBtn(cx + 230, 1010, 2.6, 0.69);
     // MISIONES DEL DÍA (AB2 las enseña en la pausa): tarjeta a la derecha con el avance de las 3
-    if (Q) { const c = new Container(), PW = 470, PH = 640;
+    if (Q) { const Wk = this.o.getWeek?.(), c = new Container(), PW = 470, PH = Wk ? 760 : 640;
       c.addChild(new Graphics().roundRect(-PW / 2, -PH / 2 + 14, PW, PH, 50).fill(0x14163A).roundRect(-PW / 2, -PH / 2, PW, PH, 50).fill(0x2E3488).stroke({color: 0x1F2240, width: 12}));
       const hd = txt('MISIONES', 62, '#A8F06A'); hd.anchor.set(0.5); hd.y = -PH / 2 + 62; c.addChild(hd);
       Q.list.forEach((o, i) => { const y = -PH / 2 + 190 + i * 162, ic = this.questIcon(o); ic.scale.set(0.62); ic.position.set(-PW / 2 + 72, y); c.addChild(ic);
         const t = txt(o.txt, 32, o.claimed ? '#8A90AA' : '#FFFFFF', 0.2); t.anchor.set(0, 0.5); t.position.set(-PW / 2 + 130, y - 28); if (t.width > PW - 160) t.scale.set((PW - 160) / t.width); c.addChild(t);
         const bw = PW - 160, u = Math.min(1, o.p / o.n), g = new Graphics().roundRect(-PW / 2 + 130, y + 6, bw, 38, 19).fill(0x1F2240).roundRect(-PW / 2 + 134, y + 10, Math.max(30, (bw - 8) * u), 30, 15).fill(o.done ? 0x4CC22A : 0xFFC93C);
         c.addChild(g); const pt = txt(o.done ? (o.claimed ? 'COBRADA' : '¡LISTA!') : `${o.p}/${o.n}`, 28, '#FFFFFF', 0.22); pt.anchor.set(0.5); pt.position.set(-PW / 2 + 130 + bw / 2, y + 26); c.addChild(pt); });
+      // franja de la SEMANA: cofre + 3 barritas (una por misión semanal)
+      if (Wk) { const y = PH / 2 - 82, sb = new Graphics().roundRect(-PW / 2 + 22, y - 52, PW - 44, 104, 30).fill(0x4A2370).stroke({color: 0x1F2240, width: 6}); c.addChild(sb);
+        const cf = new Sprite(this.chestTex()[0]); cf.anchor.set(0.5); cf.scale.set(1 / 1.5 * 0.3); cf.position.set(-PW / 2 + 78, y + 2); if (Wk.bonus.ready && !Wk.bonus.claimed) cf.tint = 0xFFFFFF; else if (!Wk.bonus.claimed) cf.tint = 0xB8B0C8; c.addChild(cf);
+        const hd2 = txt('SEMANA', 30, '#E3A8FF', 0.2); hd2.anchor.set(0, 0.5); hd2.position.set(-PW / 2 + 132, y - 22); c.addChild(hd2);
+        const bw = (PW - 170 - 2 * 10) / 3; Wk.list.forEach((o, i) => { const x = -PW / 2 + 132 + i * (bw + 10), u = Math.min(1, o.p / o.n), g = new Graphics().roundRect(x, y + 6, bw, 26, 13).fill(0x1F2240);
+          if (u > 0) g.roundRect(x + 3, y + 9, Math.max(20, (bw - 6) * u), 20, 10).fill(o.done ? 0x4CC22A : 0xFF9A3C); c.addChild(g); });
+        const st = txt(Wk.bonus.claimed ? 'ABIERTO' : `${Wk.list.filter(o => o.done).length}/3`, 30, Wk.bonus.claimed ? '#A8F06A' : '#FFFFFF', 0.2); st.anchor.set(1, 0.5); st.position.set(PW / 2 - 40, y - 22); c.addChild(st); }
       this.item(c, cx + 470 + PW / 2 + 40, 790, 2.65, 'pop', 1, {}); }
   }
   // ---------- sombreros (como el armario de hats de AB2) ----------
