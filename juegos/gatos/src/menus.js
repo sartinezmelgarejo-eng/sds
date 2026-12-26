@@ -487,6 +487,20 @@ export class Menus {
     else { const left = Q.list.filter(o => !o.done).length; if (left) { const g = new Graphics().roundRect(-44, -26, 88, 52, 26).fill(0x1F2240), t = txt(`${3 - left}/3`, 36, '#FFFFFF', 0.12); t.anchor.set(0.5); g.addChild(t); g.position.set(0, 92); b.addChild(g); } }
     return b;
   }
+  qPowTex() { const T = this.T;
+    T.qPow = T.qPow || tex(120, 120, k => { k.translate(60, 60); k.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 24 : 52; k.lineTo(Math.cos(a) * r, Math.sin(a) * r); } k.closePath();
+      k.fillStyle = ART.lin(k, 0, -52, 0, 52, [[0, '#FFF27A'], [1, '#FF8A1F']]); k.fill(); k.lineJoin = 'round'; k.lineWidth = 7; k.strokeStyle = '#1F2240'; k.stroke(); ART.strokedText(k, '!', 0, 4, 46); }, 1.5);
+  }
+  questIcon(o) { const S = this.o, T = this.T, I = S.questIcons || {};
+    this.qPowTex();
+    const c = new Container(), disc = new Graphics().circle(0, 6, 78).fill(0x1F2240).circle(0, 0, 78).fill(0x3B4296).stroke({color: 0x1F2240, width: 8}); c.addChild(disc);
+      const put = (t, h, x = 0, y = 0, r = 0) => { const sp = new Sprite(t); sp.anchor.set(0.5); sp.scale.set(h / Math.max(t.width, t.height)); sp.position.set(x, y); sp.rotation = r; c.addChild(sp); return sp; };
+      if (o.k === 'cat') { const ct = S.cats[['mako', 'omi', 'miu'].indexOf(o.cat)]; const sp = new Sprite(ct.tex); sp.anchor.set(ct.ax, ct.ay); sp.scale.set(128 / ct.tex.height); sp.y = 10; c.addChild(sp); }
+      else if (o.k === 'win') put(T.tuna, 118, 0, 4, 0.1);
+      else if (o.k === 'star3') { put(T.starOn, 62, -44, 14, -0.2); put(T.starOn, 62, 44, 14, 0.2); put(T.starOn, 78, 0, -14); }
+      else if (o.k === 'power') put(T.qPow, 120);
+      else if (I[o.k]) put(I[o.k], o.k === 'mice' ? 118 : 112, 0, o.k === 'mice' ? 4 : 0, o.k === 'mice' ? 0 : 0.08);
+    return c; }
   showQuests(from = this.questFrom || 'select') {
     this.questFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : this.showSelect(); };
     this.clear(); this.screen = 'quests'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
@@ -497,8 +511,6 @@ export class Menus {
     T.qRowDone = T.qRowDone || tex(1500, 250, k => ART.button(k, 10, 10, 1480, 210, '#C9CEDF', '#8A90AA'), 1.5);
     T.qCobrar = T.qCobrar || tex(400, 190, k => ART.button(k, 10, 10, 380, 150, '#A6EA62', '#3C9A1C', (k2, x, y, h) => ART.strokedText(k2, '¡COBRAR!', x, y + 5, h * 0.36)), 1.5);
     T.qAbrir = T.qAbrir || tex(400, 190, k => ART.button(k, 10, 10, 380, 150, '#FFD860', '#E8861A', (k2, x, y, h) => ART.strokedText(k2, '¡ABRIR!', x, y + 5, h * 0.38)), 1.5);
-    T.qPow = T.qPow || tex(120, 120, k => { k.translate(60, 60); k.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 24 : 52; k.lineTo(Math.cos(a) * r, Math.sin(a) * r); } k.closePath();
-      k.fillStyle = ART.lin(k, 0, -52, 0, 52, [[0, '#FFF27A'], [1, '#FF8A1F']]); k.fill(); k.lineJoin = 'round'; k.lineWidth = 7; k.strokeStyle = '#1F2240'; k.stroke(); ART.strokedText(k, '!', 0, 4, 46); }, 1.5);
     T.qGift = T.qGift || tex(300, 280, k => { ART.cardboard(k, 30, 70, 240, 190, {seed: 9, label: false}); k.fillStyle = '#E5341E'; k.fillRect(132, 70, 36, 190); k.lineWidth = 5; k.strokeStyle = '#7A1010'; k.strokeRect(132, 70, 36, 190); }, 1.5);
     T.qGiftLid = T.qGiftLid || tex(320, 160, k => { ART.rr(k, 20, 60, 280, 60, 14); k.fillStyle = ART.lin(k, 0, 60, 0, 120, [[0, '#F2C98C'], [1, '#B98048']]); k.fill(); k.lineWidth = 8; k.strokeStyle = '#5A3818'; k.stroke();
       k.fillStyle = '#E5341E'; k.fillRect(142, 60, 36, 60); k.lineJoin = 'round';
@@ -507,14 +519,7 @@ export class Menus {
     this.item(txt('MISIONES DEL DÍA', 112, '#A8F06A'), W / 2, 150, 2.3, 'drop');
     this.btn(T.back, back, 0.62, 110, 110, 2.3);
     let Q = S.getQuests();
-    const icon = o => { const c = new Container(), disc = new Graphics().circle(0, 6, 78).fill(0x1F2240).circle(0, 0, 78).fill(0x3B4296).stroke({color: 0x1F2240, width: 8}); c.addChild(disc);
-      const put = (t, h, x = 0, y = 0, r = 0) => { const sp = new Sprite(t); sp.anchor.set(0.5); sp.scale.set(h / Math.max(t.width, t.height)); sp.position.set(x, y); sp.rotation = r; c.addChild(sp); return sp; };
-      if (o.k === 'cat') { const ct = S.cats[['mako', 'omi', 'miu'].indexOf(o.cat)]; const sp = new Sprite(ct.tex); sp.anchor.set(ct.ax, ct.ay); sp.scale.set(128 / ct.tex.height); sp.y = 10; c.addChild(sp); }
-      else if (o.k === 'win') put(T.tuna, 118, 0, 4, 0.1);
-      else if (o.k === 'star3') { put(T.starOn, 62, -44, 14, -0.2); put(T.starOn, 62, 44, 14, 0.2); put(T.starOn, 78, 0, -14); }
-      else if (o.k === 'power') put(T.qPow, 120);
-      else if (I[o.k]) put(I[o.k], o.k === 'mice' ? 118 : 112, 0, o.k === 'mice' ? 4 : 0, o.k === 'mice' ? 0 : 0.08);
-      return c; };
+    const icon = o => this.questIcon(o);
     const rewardRow = (rw, sc = 1) => { const c = new Container(), ks = Object.keys(rw);
       ks.forEach((k, i) => { const t = S[RW[k][0]]; if (!t) return; const sp = new Sprite(t); sp.anchor.set(0.5); sp.scale.set(RW[k][1] * sc); sp.x = (i - (ks.length - 1) / 2) * 175 * sc - 30 * sc; c.addChild(sp);
         const n = txt('×' + rw[k], 50 * sc, '#FFFFFF'); n.anchor.set(0, 0.5); n.position.set(sp.x + 40 * sc, 14 * sc); c.addChild(n); }); return c; };
@@ -581,13 +586,23 @@ export class Menus {
   // ---------- pausa ----------
   showPause(levelName) {
     this.clear(); this.screen = 'pause'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
-    const p = this.item(new Sprite(this.T.pausePanel), W / 2, 790, 2.3); p.anchor.set(0.5);
-    this.item(txt('PAUSA', 120, '#FFE27A'), W / 2, 450, 2.35, 'drop');
-    this.item(txt(levelName, 50, '#C9D2FF'), W / 2, 560, 2.4);
-    this.btn(this.T.resume, () => { this.hide(); this.o.onResume(); }, 0.85, W / 2, 780, 2.45, true);
-    this.btn(this.T.menu, () => { this.hide(); this.o.onQuit(); }, 0.62, W / 2 - 230, 1010, 2.5);
-    this.btn(this.T.retry, () => { this.hide(); this.o.onRetry(); }, 0.62, W / 2, 1010, 2.55);
-    this.soundBtn(W / 2 + 230, 1010, 2.6, 0.69);
+    const Q = this.o.getQuests?.(), cx = Q ? W / 2 - 255 : W / 2;   // con misiones: panel + tarjeta centrados juntos
+    const p = this.item(new Sprite(this.T.pausePanel), cx, 790, 2.3); p.anchor.set(0.5);
+    this.item(txt('PAUSA', 120, '#FFE27A'), cx, 450, 2.35, 'drop');
+    this.item(txt(levelName, 50, '#C9D2FF'), cx, 560, 2.4);
+    this.btn(this.T.resume, () => { this.hide(); this.o.onResume(); }, 0.85, cx, 780, 2.45, true);
+    this.btn(this.T.menu, () => { this.hide(); this.o.onQuit(); }, 0.62, cx - 230, 1010, 2.5);
+    this.btn(this.T.retry, () => { this.hide(); this.o.onRetry(); }, 0.62, cx, 1010, 2.55);
+    this.soundBtn(cx + 230, 1010, 2.6, 0.69);
+    // MISIONES DEL DÍA (AB2 las enseña en la pausa): tarjeta a la derecha con el avance de las 3
+    if (Q) { const c = new Container(), PW = 470, PH = 640;
+      c.addChild(new Graphics().roundRect(-PW / 2, -PH / 2 + 14, PW, PH, 50).fill(0x14163A).roundRect(-PW / 2, -PH / 2, PW, PH, 50).fill(0x2E3488).stroke({color: 0x1F2240, width: 12}));
+      const hd = txt('MISIONES', 62, '#A8F06A'); hd.anchor.set(0.5); hd.y = -PH / 2 + 62; c.addChild(hd);
+      Q.list.forEach((o, i) => { const y = -PH / 2 + 190 + i * 162, ic = this.questIcon(o); ic.scale.set(0.62); ic.position.set(-PW / 2 + 72, y); c.addChild(ic);
+        const t = txt(o.txt, 32, o.claimed ? '#8A90AA' : '#FFFFFF', 0.2); t.anchor.set(0, 0.5); t.position.set(-PW / 2 + 130, y - 28); if (t.width > PW - 160) t.scale.set((PW - 160) / t.width); c.addChild(t);
+        const bw = PW - 160, u = Math.min(1, o.p / o.n), g = new Graphics().roundRect(-PW / 2 + 130, y + 6, bw, 38, 19).fill(0x1F2240).roundRect(-PW / 2 + 134, y + 10, Math.max(30, (bw - 8) * u), 30, 15).fill(o.done ? 0x4CC22A : 0xFFC93C);
+        c.addChild(g); const pt = txt(o.done ? (o.claimed ? 'COBRADA' : '¡LISTA!') : `${o.p}/${o.n}`, 28, '#FFFFFF', 0.22); pt.anchor.set(0.5); pt.position.set(-PW / 2 + 130 + bw / 2, y + 26); c.addChild(pt); });
+      this.item(c, cx + 470 + PW / 2 + 40, 790, 2.65, 'pop', 1, {}); }
   }
   // ---------- sombreros (como el armario de hats de AB2) ----------
   // gato posando en un cojín bajo un foco a la izquierda (pestañas para cambiar de gato) y casillas de sombreros a la derecha.
