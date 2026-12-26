@@ -702,7 +702,7 @@ const ART = (() => {
   }
   // ---------- SOMBREROS DE LOS GATOS (como los hats de AB2) ----------
   // (x, y) = centro del ala (donde se apoya en la frente), w = ancho del ala. Se hornean en el sprite del gato.
-  const HATS = ['none', 'party', 'cowboy', 'sombrero', 'chef', 'crown', 'wizard'];
+  const HATS = ['none', 'party', 'cowboy', 'sombrero', 'chef', 'crown', 'wizard', 'tuna'];
   function catHat(k, x, y, w, which, ang = 0) {
     if (!which || which === 'none') return;
     k.save(); k.translate(x, y); k.rotate(ang); k.lineJoin = 'round'; k.lineCap = 'round';
@@ -745,6 +745,13 @@ const ART = (() => {
       for (const [dx, dy, c] of [[-1, -0.7, '#FF4F6B'], [0, -1, '#4FC3FF'], [1, -0.7, '#FF4F6B']]) { k.beginPath(); k.arc(dx * bw, dy * h, w * 0.045, 0, TAU); k.fillStyle = '#FFF6C0'; k.fill(); stroke(); }
       k.beginPath(); k.rect(-bw, -w * 0.09, bw * 2, w * 0.09); k.fillStyle = '#D9961A'; k.fill(); stroke();
       for (const [dx, c] of [[-0.55, '#3FD08A'], [0, '#FF4F6B'], [0.55, '#4FC3FF']]) { k.beginPath(); k.arc(dx * bw, -w * 0.045, w * 0.032, 0, TAU); k.fillStyle = c; k.fill(); }
+    } else if (which === 'tuna') { // LATA DE ORO (premio de las latas doradas escondidas): latita de atún dorada puesta de gorro, con su anillo para abrirla
+      const cw = w * 0.62, ch = cw * 0.72, e = Math.min(ch * 0.16, cw * 0.12);
+      can(k, -cw / 2, -ch, cw, ch, {gold: true, tuna: true, seed: 3});
+      k.save(); k.translate(cw * 0.12, -ch + e * 0.5); k.scale(1, 0.42);   // anillo abre-fácil acostado sobre la tapa
+      k.beginPath(); k.arc(0, 0, cw * 0.14, 0, TAU); k.lineWidth = cw * 0.06; k.strokeStyle = '#5A3E08'; k.stroke(); k.lineWidth = cw * 0.035; k.strokeStyle = '#FFE9A0'; k.stroke(); k.restore();
+      k.beginPath(); k.moveTo(-cw * 0.02, -ch + e * 0.5); k.lineTo(cw * 0.05, -ch + e * 0.5); k.lineWidth = cw * 0.05; k.strokeStyle = '#B8891E'; k.stroke();
+      k.fillStyle = '#FFFFFF'; k.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = (i % 2 ? 0.025 : 0.09) * w; k.lineTo(-cw * 0.3 + Math.cos(a) * r, -ch * 0.78 + Math.sin(a) * r); } k.closePath(); k.fill();   // destello
     } else if (which === 'wizard') { // sombrero de mago con estrellas y punta doblada
       const h = w * 1.0;
       k.beginPath(); k.moveTo(-w * 0.3, -w * 0.04); k.quadraticCurveTo(-w * 0.12, -h * 0.6, w * 0.02, -h * 0.85); k.quadraticCurveTo(w * 0.2, -h * 1.0, w * 0.38, -h * 0.82); k.quadraticCurveTo(w * 0.16, -h * 0.72, w * 0.12, -h * 0.55); k.quadraticCurveTo(w * 0.22, -w * 0.3, w * 0.3, -w * 0.04); k.closePath();
@@ -796,7 +803,7 @@ const ART = (() => {
     g.save(); g.globalAlpha = 0.6; g.globalCompositeOperation = 'source-atop'; g.drawImage(rim, 0, 0); g.restore();
     if (hatPad && eyes) { // sombrero sobre la frente, entre las orejas, inclinado como la línea de los ojos
       const [[lx, ly], [rx, ry]] = eyes, fx = (lx + rx) / 2, top = headTop(img, fx);
-      catHat(g, hx + fx * hw, hy + (top + 0.1) * hh, hw * (hat === 'sombrero' ? 0.74 : hat === 'cowboy' ? 0.64 : hat === 'crown' ? 0.62 : 0.54), hat, Math.atan2((ry - ly) * hh, (rx - lx) * hw) * 0.8);
+      catHat(g, hx + fx * hw, hy + (top + 0.1) * hh, hw * (hat === 'sombrero' ? 0.74 : hat === 'cowboy' ? 0.64 : hat === 'crown' ? 0.62 : hat === 'tuna' ? 0.66 : 0.54), hat, Math.atan2((ry - ly) * hh, (rx - lx) * hw) * 0.8);
     }
     if ((expr === 'angry' || expr === 'strain') && eyes) {
       g.save(); g.lineCap = 'round'; const st = expr === 'strain';   // esfuerzo: cejas más bajas, más inclinadas y gruesas

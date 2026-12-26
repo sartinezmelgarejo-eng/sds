@@ -9,9 +9,11 @@ const W = 2048, H = 1536;
 const SLOTS = 8;                             // casillas del mundo 1 (las que aún no existen salen con candado)
 const PUPIL = {x: 0.505, y: 0.415, h: 0.165}; // centro y alto de la pupila en omi-eye.jpg (normalizado)
 // SOMBREROS (AB2): orden en la pantalla, nombre y estrellas totales para desbloquear (decisión tomada: umbrales bajos para que se vean pronto)
-const HAT_LIST = [['party', 'FIESTA', 0], ['cowboy', 'VAQUERO', 0], ['sombrero', 'CHARRO', 3], ['chef', 'CHEF', 6], ['crown', 'CORONA', 12], ['wizard', 'MAGO', 20], ['none', 'SIN', 0]];
+// [id, nombre, cuánto pide, moneda ('gold' = latas doradas escondidas; si no, estrellas)]
+export const GOLD_HAT = 7;
+const HAT_LIST = [['party', 'FIESTA', 0], ['cowboy', 'VAQUERO', 0], ['sombrero', 'CHARRO', 3], ['chef', 'CHEF', 6], ['crown', 'CORONA', 12], ['wizard', 'MAGO', 20], ['tuna', 'LATA DE ORO', GOLD_HAT, 'gold'], ['none', 'SIN', 0]];
 // tamaño del ala para que cada sombrero quepa en su casilla: [ancho relativo, alto relativo]
-const HAT_BOX = {party: [0.84, 1.17], cowboy: [1.24, 0.5], sombrero: [1.44, 0.64], chef: [0.88, 0.78], crown: [0.72, 0.45], wizard: [1.1, 1.05]};
+const HAT_BOX = {party: [0.84, 1.17], cowboy: [1.24, 0.5], sombrero: [1.44, 0.64], chef: [0.88, 0.78], crown: [0.72, 0.45], wizard: [1.1, 1.05], tuna: [0.66, 0.6]};
 const CAT_INFO = [['mako', 'MAKO', '¡EXPLOTA!', '#FF9A7A'], ['omi', 'OMI', '¡SE INFLA!', '#FFD860'], ['miu', 'MIU', '¡CLAVADO!', '#7CC8FF']];
 const easeIn3 = u => u * u * u, easeOut3 = u => 1 - Math.pow(1 - u, 3);
 const bounceOut = u => { const n = 7.5625, d = 2.75; if (u < 1 / d) return n * u * u; if (u < 2 / d) return n * (u -= 1.5 / d) * u + 0.75; if (u < 2.5 / d) return n * (u -= 2.25 / d) * u + 0.9375; return n * (u -= 2.625 / d) * u + 0.984375; };
@@ -172,6 +174,12 @@ export class Menus {
     this.towerBtn(735, 118, 2.42);
     const st = this.item(new Sprite(this.T.starBig), W - 330, 110, 2.4); st.anchor.set(0.5);
     const stt = this.item(txt(`${tStars}/${lv.length * 3}`, 64, '#FFFFFF'), W - 175, 116, 2.45); stt.anchor.set(0.5);
+    // LATAS DORADAS del mundo (secreto: el contador sale hasta que encuentras la primera, como los huevos dorados de AB)
+    const gt = this.o.goldOf?.(page) || 0, gn = this.o.goldIn?.(page) || 0;
+    if (gt && this.goldTotal() > 0) { const full = gn >= gt;
+      if (full) { const gl = new Graphics().circle(0, 0, 66).fill({color: 0xFFE27A, alpha: 0.3}); this.item(gl, W - 600, 112, 2.42, 'pop'); }
+      const gc = this.item(new Sprite(this.o.goldCan), W - 600, 112, 2.43, 'pop', 1 / 1.5 * 0.95); gc.anchor.set(0.5); gc.rotation = 0.14;
+      const gtx = this.item(txt(`${gn}/${gt}`, 56, full ? '#FFE27A' : '#FFFFFF'), W - 482, 116, 2.47); gtx.anchor.set(0.5); }
     // inventario de hechizos (AB2 lo muestra en el mapa): pastilla oscura bajo las estrellas, una fila en el orden de las cartas
     const SP = [['yarnTex', 'getYarn', 0.42, 0.15, '#E2CCFF'], ['balloonTex', 'getBalloon', 0.4, -0.12, '#FFC8DC'], ['chiliTex', 'getChili', 0.4, 0.1, '#FFC9A8'], ['blizTex', 'getIce', 0.42, -0.08, '#CDEFFF'], ['pawTex', 'getPaw', 0.4, 0.12, '#FFE2B8']]
       .filter(a => this.o[a[0]] && this.o[a[1]]);
@@ -622,7 +630,8 @@ export class Menus {
   // gato posando en un cojín bajo un foco a la izquierda (pestañas para cambiar de gato) y casillas de sombreros a la derecha.
   // Los sombreros se desbloquean con estrellas totales; el que se acaba de abrir sale con "¡NUEVO!".
   totalStars() { let n = 0; for (const w of this.o.worlds) for (const id of w.levels) { try { n += JSON.parse(localStorage.getItem('gatos.best.' + id) || 'null')?.stars || 0; } catch (e) {} } return n; }
-  hatOpen(i, stars = this.totalStars()) { return this.o.allHats || stars >= HAT_LIST[i][2]; }
+  goldTotal() { return this.o.goldCount?.() || 0; }
+  hatOpen(i, stars = this.totalStars()) { return this.o.allHats || (HAT_LIST[i][3] === 'gold' ? this.goldTotal() : stars) >= HAT_LIST[i][2]; }
   newHats() { let seen = []; try { seen = JSON.parse(localStorage.getItem('gatos.hatsSeen') || '[]'); } catch (e) {} const st = this.totalStars(); return HAT_LIST.filter((h, i) => HAT_LIST[i][2] > 0 && this.hatOpen(i, st) && !seen.includes(h[0])).map(h => h[0]); }
   hatIcon(h) {
     this.hatIcons = this.hatIcons || {}; if (this.hatIcons[h]) return this.hatIcons[h];
@@ -666,13 +675,14 @@ export class Menus {
     // casillas: 3 + 3 + 1 (SIN sombrero abajo al centro)
     const cur = this.o.getHat?.(cat) || 'none';
     HAT_LIST.forEach(([h, name, need], i) => {
-      const col = i % 3, row = Math.floor(i / 3), x = i === 6 ? 1530 : 1270 + col * 260, y = 470 + row * 300;
+      const col = i % 3, row = Math.floor(i / 3), x = i >= 6 ? 1400 + (i - 6) * 260 : 1270 + col * 260, y = 470 + row * 300;
       const open = this.hatOpen(i, stars), on = h === cur, tile = new Container();
       const base = new Sprite(!open ? this.T.hatTileOff : on ? this.T.hatTileOn : this.T.hatTile); base.anchor.set(0.5, 0.47); base.scale.set(1 / 1.5); tile.addChild(base);
       const ic = new Sprite(this.hatIcon(h)); ic.anchor.set(0.5); ic.scale.set(1 / 1.5 * 0.92); ic.y = -26; if (!open) { ic.tint = 0x2A2E48; ic.alpha = 0.55; } tile.addChild(ic);
       if (open) { const l = txt(name, 36, on ? '#FFFFFF' : '#FFE27A'); l.anchor.set(0.5); l.y = 72; tile.addChild(l); }
       else { const lk = new Sprite(this.T.lock); lk.anchor.set(0.5); lk.scale.set(1 / 1.5 * 0.62); lk.position.set(0, -30); tile.addChild(lk);
-        const ss = new Sprite(this.T.starSm); ss.anchor.set(0.5); ss.position.set(-30, 72); tile.addChild(ss); const l = txt(String(need), 40, '#FFFFFF'); l.anchor.set(0, 0.5); l.position.set(-2, 74); tile.addChild(l); }
+        const gd = HAT_LIST[i][3] === 'gold', ss = new Sprite(gd ? this.o.goldCan : this.T.starSm); ss.anchor.set(0.5); ss.position.set(gd ? -44 : -30, 72); if (gd) ss.scale.set(1 / 1.5 * 0.5); tile.addChild(ss);
+        const l = txt(gd ? `${this.goldTotal()}/${need}` : String(need), 40, '#FFFFFF'); l.anchor.set(0, 0.5); l.position.set(gd ? -14 : -2, 74); tile.addChild(l); }
       if (on) { const ck = new Sprite(this.T.check); ck.anchor.set(0.5); ck.scale.set(1 / 1.5); ck.position.set(84, -92); tile.addChild(ck); }
       if (fresh.has(h)) { const nw = txt('¡NUEVO!', 34, '#FF5A4A'); nw.anchor.set(0.5); nw.position.set(-40, -104); nw.rotation = -0.2; tile.addChild(nw); }
       this.item(tile, x, y, 2.55 + i * 0.05, 'pop', 1, {pulse: fresh.has(h)}); const it = this.items[this.items.length - 1];
