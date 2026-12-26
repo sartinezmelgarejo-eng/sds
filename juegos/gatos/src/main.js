@@ -1982,17 +1982,24 @@ async function main() {
       const sw = app.screen.width / hud.scale.x, sh = app.screen.height / hud.scale.y;
       const halo = new Sprite(goldTex), ray = new Sprite(goldTex), ic = new Sprite(G.tex), pl = new Text({text: G.lab, style: {fontFamily: 'Luckiest Guy', fontSize: G.labAt === 'b' ? 62 : 86, fill: '#FFE27A', stroke: {color: '#1F2240', width: 10, join: 'round'}}});
       halo.anchor.set(0.5); halo.blendMode = 'add'; ray.anchor.set(0.5); ray.blendMode = 'add'; ray.tint = 0xFFF2C0; ic.anchor.set(0.5); pl.anchor.set(0.5);
-      const g = new Container(); g.addChild(halo, ray, ic, pl); g.position.set(sw * 0.5, sh * 0.4); gainC.addChild(g);
-      Object.assign(G, {on: true, g, halo, ray, ic, pl, x0: sw * 0.5, y0: sh * 0.4});
+      const g = new Container(); g.addChild(halo, ray, ic, pl);
+      let x0 = sw * 0.5, y0 = sh * 0.4;
+      if (G.face) {   // subida de nivel: la carita del gato brota grande, salta de gusto y parpadea; el mechón va en su esquina como insignia
+        const fc = new Container(), fh = new Sprite(goldTex), fr = new Sprite(goldTex), fs = new Sprite(G.face.tex); fh.anchor.set(0.5); fh.blendMode = 'add'; fr.anchor.set(0.5); fr.blendMode = 'add'; fr.tint = 0xFFF2C0; fs.anchor.set(0.5, 0.5);
+        const fsc = 300 / G.face.tex.width; fc.addChild(fh, fr, fs); fc.position.set(sw * 0.5, sh * 0.36); gainC.addChild(fc);
+        Object.assign(G, {fc, fh, fr, fs, fsc, fx: sw * 0.5, fy: sh * 0.36}); x0 = sw * 0.5 + 115; y0 = sh * 0.36 + 95; }
+      g.position.set(x0, y0); gainC.addChild(g);
+      Object.assign(G, {on: true, g, halo, ray, ic, pl, x0, y0});
       SFX.pop(); SFX.glint(0.7); gainN++;
     }
     G.t += gainHold ? 0 : dt; const t = G.t, T0 = 0.5, T1 = G.hold || 0.85, T2 = T1 + 0.75, big = G.big;
     const gp = gainC.toLocal(G.at()), tx = gp.x, ty = gp.y, tsc = G.fs * c.scale.x;
     if (!G.land) {
-      if (t < T1) { const u = Math.min(1, t / T0), b = Math.max(0, backOutE(u, 2.6));   // brota con rebote y flota
+      if (G.fc) updateGainFace(G, t, T1, dt);
+      if (t < T1) { const tu = G.fc ? Math.max(0, t - 0.25) : t, u = Math.min(1, tu / T0), b = Math.max(0, backOutE(u, 2.6));   // brota con rebote y flota
         G.g.position.set(G.x0, G.y0 - Math.sin(t * 5) * 6 * (t > T0 ? 1 : 0)); G.ic.scale.set(big * b); G.ic.rotation = Math.sin(t * 7) * 0.08;
         G.halo.scale.set(2 * b); G.halo.alpha = 0.85; G.ray.scale.set(2.9 * b, 0.5 * b); G.ray.rotation = t * 1.4; G.ray.alpha = 0.6;
-        if (G.labAt === 'b') G.pl.position.set(0, G.ic.height * 0.5 + 34); else G.pl.position.set(G.ic.width * 0.42, -G.ic.height * 0.42);
+        if (G.fc) G.pl.position.set(G.fx - G.x0, G.fy + 190 - G.y0); else if (G.labAt === 'b') G.pl.position.set(0, G.ic.height * 0.5 + 34); else G.pl.position.set(G.ic.width * 0.42, -G.ic.height * 0.42);
         G.pl.scale.set(Math.max(0, backOutE(Math.min(1, Math.max(0, (t - 0.15) / 0.35)), 3))); G.pl.rotation = G.labAt === 'b' ? -0.05 : 0.12; }
       else { const u = Math.min(1, (t - T1) / (T2 - T1)), e = u * u * (3 - 2 * u), q = 1 - e;   // vuela en arco a la carta
         const cx = (G.x0 + tx) / 2 - 60, cy = Math.min(G.y0, ty) - 260;
@@ -2013,6 +2020,23 @@ async function main() {
     for (let i = G.sp.length - 1; i >= 0; i--) { const P = G.sp[i]; P.life -= dt; if (P.life <= 0 || P.o.destroyed) { if (!P.o.destroyed) P.o.destroy(); G.sp.splice(i, 1); continue; }
       P.o.x += P.vx * dt; P.o.y += P.vy * dt; if (P.dr) { P.vx *= 0.9; P.vy *= 0.9; } P.o.alpha = P.life / P.l0; P.o.rotation += dt * 6; }
   }
+  // la carita del gato en la subida de nivel: brota (0–0.45 s), dos saltitos de gusto con squash & stretch, parpadea, y al volar el mechón
+  // da un último brinquito y se encoge con chispas (no estorba el vuelo)
+  function updateGainFace(G, t, T1, dt) {
+    const k = G.fsc, F = G.face, hop0 = 0.5, hopT = 0.42;
+    if (t < T1) { const b = Math.max(0, backOutE(Math.min(1, t / 0.45), 2.2)); let sx = 1, sy = 1, y = 0;
+      const h = t - hop0, n = Math.floor(h / hopT);
+      if (h > 0 && n < 2) { const v = (h % hopT) / hopT; if (v < 0.18) { const q = Math.sin(v / 0.18 * Math.PI); sx = 1 + 0.12 * q; sy = 1 - 0.14 * q; }   // agacha
+        else { const w = (v - 0.18) / 0.82; y = -Math.sin(w * Math.PI) * (n ? 26 : 40); sx = 1 - 0.06 * Math.sin(w * Math.PI); sy = 1 + 0.08 * Math.sin(w * Math.PI); } }   // brinca estirado
+      G.fs.scale.set(k * b * sx, k * b * sy); G.fs.y = y;
+      G.fs.rotation = Math.sin(t * 6) * 0.05; G.fs.texture = (t > 1.05 && t < 1.17) ? F.blink : F.tex;
+      G.fh.scale.set(3.1 * b); G.fh.alpha = 0.8; G.fr.scale.set(4.2 * b, 0.7 * b); G.fr.rotation = -t * 1.1; G.fr.alpha = 0.5;
+      if (!G.fz && t > 0.45) { G.fz = 1; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3, p = new Sprite(glintTex); p.anchor.set(0.5); p.blendMode = 'add'; p.tint = i % 2 ? 0xFFE27A : 0xFFFFFF; p.position.set(G.fx + Math.cos(a) * 120, G.fy + Math.sin(a) * 120); p.scale.set(0.8); gainC.addChild(p); G.sp.push({o: p, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, life: 0.55, l0: 0.55, dr: 1}); } SFX.meow(['mako', 'omi', 'miu'].indexOf(G.name)); } }
+    else if (G.fc.visible) { const v = (t - T1) / 0.42;
+      if (v >= 1) { G.fc.visible = false; return; }
+      const s = v < 0.35 ? 1 + 0.1 * Math.sin(v / 0.35 * Math.PI) : Math.max(0, 1 - (v - 0.35) / 0.65); const e = s * s;
+      G.fs.scale.set(k * e * (v < 0.35 ? 1 : 1 + 0.15 * (1 - s)), k * e); G.fs.y = v < 0.35 ? -Math.sin(v / 0.35 * Math.PI) * 18 : 0; G.fh.alpha = 0.8 * e; G.fr.alpha = 0.5 * e; G.fr.rotation = -t * 1.1; }
+  }
   function gainSpell(c) {   // la carta del hechizo premiado: muestra el número viejo y espera su vuelo
     rwGain.c = c; c.cnt.text = String(Math.max(0, +c.cnt.text - rwGain.n)); const n = rwGain.n;
     gainPush({c, tex: c.face.texture, fs: c.face.scale.x, big: c.face.scale.x * 1.6, lab: '+' + n, labAt: 'tr', at: () => c.face.getGlobalPosition(), kick: c.badge, after: '+' + n,
@@ -2020,7 +2044,8 @@ async function main() {
   }
   function gainLevel(c, name) {   // el gato subió de nivel de mechones: su escudito muestra el nivel viejo y un mechón vuela a él
     const [a, b] = lvGain[name]; delete lvGain[name]; const t = c.lvB.children[1]; t.text = String(a);
-    gainPush({c, tex: tuftTex, fs: 0.32, big: 0.9, lab: '¡' + name.toUpperCase() + ' SUBE DE NIVEL!', labAt: 'b', at: () => c.lvB.getGlobalPosition(), kick: c.lvB, after: '¡NIVEL ' + b + '!', afterCol: "#FFE27A", afterDx: 40, wait: 0.5, hold: 1.5,
+    const bc = bigCats[['mako', 'omi', 'miu'].indexOf(name)];
+    gainPush({c, face: bc && {tex: bc.tex, blink: bc.blink}, name, tex: tuftTex, fs: 0.32, big: 0.62, hold: 1.7, lab: '¡' + name.toUpperCase() + ' SUBE DE NIVEL!', labAt: 'b', at: () => c.lvB.getGlobalPosition(), kick: c.lvB, after: '¡NIVEL ' + b + '!', afterCol: "#FFE27A", afterDx: 40, wait: 0.5,
       landF: () => { t.text = String(b); t.style.fill = '#FFE27A'; lvUpN++; if (b >= FUR_XP.length) { const bg = c.lvB.children[0]; bg.clear(); bg.roundRect(-22, -20, 44, 44, 12).fill(0x10122E); bg.roundRect(-22, -24, 44, 44, 12).fill(0xFFB020).stroke({color: 0x10122E, width: 5}); } },
       done: () => { t.style.fill = '#FFFFFF'; }});
   }
