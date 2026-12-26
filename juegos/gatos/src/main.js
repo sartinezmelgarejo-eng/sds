@@ -258,6 +258,10 @@ async function main() {
     if (spell.run?.balls) for (const o of spell.run.balls) { if (o.fade || !o.body) continue; const p = o.body.position;
       if (o.ice) darkLight(p.x, p.y, 200 * (0.95 + 0.05 * Math.sin(time * 9 + p.x)), 0.6, 0xBFE8FF);
       else { const c = o.col ?? 0xFFE0C0; darkLight(p.x, p.y, 175, 0.55, (((c >> 16 & 255) + 255) >> 1) << 16 | (((c >> 8 & 255) + 255) >> 1) << 8 | ((c & 255) + 255) >> 1); } }
+    // ZARPAZO a oscuras: la pata mágica trae un resplandor dorado tenue y las garras destellan al barrer (se ve por dónde pasan)
+    { const pr = spell.run?.type === 'paw' ? spell.run : null;
+      if (pr?.g && !pr.arm.destroyed && pr.arm.visible) { darkLight(pr.arm.x, pr.arm.y, 620, 0.4, 0xFFD9A0);
+        if (pr.trA > 0) for (const pts of pr.tips) { const q = pts[pts.length - 1], q0 = pts[Math.max(0, pts.length - 6)]; if (q) { darkLight(q.x, q.y, 230, 0.85 * pr.trA, 0xFFF0D0); if (q0 && q0 !== q) darkLight(q0.x, q0.y, 170, 0.45 * pr.trA, 0xFFC880); } } } }
     for (const d of dyn) if (d.frz && !d.dead) { const p = d.body.position; darkLight(p.x, p.y, 70 + Math.max(d.w, d.h) * 0.6, 0.2 + 0.06 * Math.sin(time * 2.1 + p.x * 0.01), 0xA8D8FF); }
     // el gato en vuelo alumbra a un ratón escondido → ¡NOS VIERON! (uno por tiro, sólo antes del primer golpe)
     if (flying && !flying.hit && dark.seenBy !== flying && K > 0.9) { const p = flying.body.position;
