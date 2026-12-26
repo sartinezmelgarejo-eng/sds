@@ -3013,6 +3013,7 @@ async function main() {
   // cuenta regresiva (LAST_T s). Tocar el hechizo lo lanza sin gato en la resortera; si después quedan ratones, se pierde. Los ratones se ponen nerviosos.
   const LAST_T = 7; let last = null, lastN = 0;
   function lastStart() {
+    if (last && !last.C.destroyed) last.C.destroy({children: true});   // por si el festejo del aviso anterior seguía en pantalla
     state = 'last'; lastN++; laughAll = 0; SFX.duck(2); SFX.whoosh();
     const sw = app.screen.width / hud.scale.x, sh = app.screen.height / hud.scale.y, C = new Container(); hud.addChild(C);
     const pan = new Graphics().roundRect(-380, -86, 760, 172, 44).fill({color: 0x1F2240, alpha: 0.88}).stroke({color: 0xFFE27A, width: 7});
@@ -3034,25 +3035,52 @@ async function main() {
     // los ratones se ponen nerviosos: uno pregunta (ya no se ríen hasta saber qué pasa)
     const alive = dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz); if (alive.length) { const o = alive[Math.floor(Math.random() * alive.length)]; setTimeout(() => { if (state === 'last' && !o.dead) say(o, ['¿Y AHORA\nQUÉ?', '¿YA SE\nACABARON?', '¡¿UN\nHECHIZO?!'][lastN % 3], 1.8, 0.9); }, 900); }
   }
-  function lastHide(cast) { if (!last) return; last.out = last.out || 0.001; if (cast) last.cast = 1; }
+  function lastHide(cast) { if (!last) return; last.out = last.out || 0.001; if (cast) { last.cast = 1; peekCheer(last); } }
+  // globito de diálogo de un gato asomado (espacio del HUD, la cola apunta abajo-izquierda hacia su cara). Sale con rebote, dura `dur` s.
+  function peekSay(L, P, text, dur, col = '#2B2F45') {
+    if (P.bub) P.bub.c.destroy({children: true});
+    const c = new Container(), t = new Text({text, style: {fontFamily: 'Luckiest Guy', fontSize: 38, fill: col, align: 'center', lineHeight: 40}}); t.anchor.set(0.5, 0.42);
+    const w = t.width + 46, h = t.height + 30, g = new Graphics();
+    g.roundRect(-w / 2 + 5, -h / 2 + 7, w, h, 28).fill({color: 0x1F2240, alpha: 0.35});
+    g.poly([-w / 2 + 14, h / 2 - 22, -w / 2 + 44, h / 2 - 4, -w / 2 - 26, h / 2 + 26]).fill(0xFFFFFF).stroke({color: 0x1F2240, width: 6, join: 'round'});
+    g.roundRect(-w / 2, -h / 2, w, h, 28).fill(0xFFFFFF).stroke({color: 0x1F2240, width: 6});
+    g.poly([-w / 2 + 10, h / 2 - 24, -w / 2 + 46, h / 2 - 7, -w / 2 + 20, h / 2 - 2]).fill(0xFFFFFF);   // tapa el contorno donde entra la cola
+    c.addChild(g, t); c.pivot.set(-w / 2 - 26, h / 2 + 26); c.scale.set(0); L.C.addChild(c);   // pivote = punta de la cola: crece desde la cara
+    P.bub = {c, t: 0, dur, w}; P.hop = 0.001;
+  }
+  // los asomados festejan cuando por fin se usa el hechizo (uno tras otro) — AB2: los pájaros gritan de gusto
+  function peekCheer(L) { if (!L.peek) return; const W = ['¡ESO!', '¡ÁNDALE!', '¡MIAU!'];
+    L.peek.forEach((P, k) => setTimeout(() => { if (last === L && !L.C.destroyed) { peekSay(L, P, W[(k + lastN) % 3], 1.1, '#1E8A3C'); SFX.meow(P.i); } }, 60 + k * 170)); }
   // gatos que se asoman (ÚLTIMA OPORTUNIDAD): entran deslizándose uno tras otro, inclinados; al lanzar el hechizo brincan de gusto, al rendirse se hunden
   function updatePeek(L, dt) {
     const sh = app.screen.height / hud.scale.y, t = L.t, n = L.peek.length;
     for (const P of L.peek) { const u = Math.min(1, Math.max(0, (t - 0.45 - P.i * 0.18) / 0.45)), k = u > 0 ? backOutE(u, 2) : 0;
       const o = L.out ? Math.min(1, L.out / 0.3) : 0, y0 = sh * 0.6 - (n - 1 - P.i) * 128;
-      P.g.x = -150 + k * 175 + (L.cast ? 0 : -o * 120); P.g.y = y0 + Math.sin(t * 1.8 + P.i) * 5 - (L.cast ? Math.sin(o * Math.PI) * 60 : -o * 30);
-      P.g.rotation = 0.2 + Math.sin(t * 1.3 + P.i * 2) * 0.05 + (L.cast ? -o * 0.3 : o * 0.2);
+      // al lanzar el hechizo: dos brincos de gusto (desfasados) y luego se retiran por la orilla; al rendirse se hunden
+      const oc = L.cast ? Math.max(0, L.out - P.i * 0.08) : 0, jmp = L.cast && oc < 0.84 ? Math.abs(Math.sin(oc * Math.PI / 0.42)) * (oc < 0.42 ? 62 : 36) : 0, sl = L.cast ? Math.min(1, Math.max(0, (oc - 0.95) / 0.4)) : 0;
+      P.g.x = -150 + k * 175 + (L.cast ? -sl * sl * 240 : -o * 120); P.g.y = y0 + Math.sin(t * 1.8 + P.i) * 5 - (L.cast ? jmp : -o * 30);
+      P.g.rotation = 0.2 + Math.sin(t * 1.3 + P.i * 2) * 0.05 + (L.cast ? -Math.min(1, oc / 0.2) * 0.32 + sl * 0.3 : o * 0.2);
       // parpadeo
       if (t > P.blinkAt) { P.bl = 0.12; P.blinkAt = t + 2 + Math.random() * 1.5; } if (P.bl > 0) { P.bl -= dt; if (P.bl <= 0) P.sp.texture = catT[P.n].calm.tex; else P.sp.texture = catT[P.n].blink.tex; }
       // gota de sudor que resbala y se va (cada ~2.2 s)
-      const dp = (t - P.dt0) % 2.2; if (t > P.dt0 && dp < 1) { P.drop.alpha = dp < 0.15 ? dp / 0.15 : dp > 0.75 ? (1 - dp) / 0.25 : 1; P.drop.y = -52 + dp * 40; P.drop.scale.set(0.8 + dp * 0.3); } else P.drop.alpha = 0; }
+      const dp = (t - P.dt0) % 2.2; if (t > P.dt0 && dp < 1) { P.drop.alpha = dp < 0.15 ? dp / 0.15 : dp > 0.75 ? (1 - dp) / 0.25 : 1; P.drop.y = -52 + dp * 40; P.drop.scale.set(0.8 + dp * 0.3); } else P.drop.alpha = 0;
+      // brinquito al hablar (rápido, con squash al caer)
+      if (P.hop) { P.hop += dt; const h = Math.min(1, P.hop / 0.32); P.g.y -= Math.sin(h * Math.PI) * 26; P.sp.scale.y = P.sp.scale.x * (h < 1 ? 1 + Math.sin(h * Math.PI) * 0.06 : 1); if (h >= 1) P.hop = 0; }
+      if (P.bub) { const B = P.bub; B.t += dt; const a = Math.min(1, B.t / 0.28), e = B.t > B.dur ? Math.max(0, 1 - (B.t - B.dur) / 0.18) : backOutE(a, 2.6);
+        B.c.scale.set(e); B.c.rotation = Math.sin(B.t * 6) * 0.03; B.c.position.set(P.g.x + 92, P.g.y - 54);
+        if (e <= 0 && B.t > B.dur) { B.c.destroy({children: true}); P.bub = null; } } }
+    // mientras esperan, los asomados le echan porras al jugador (uno a la vez): ¡ÚSALO! → ¡RÁPIDO! → ¡ÁNDALE! con el reloj encima
+    if (!L.out && n) { const lines = [[1.5, '¡USA EL\nHECHIZO!'], [3.6, '¡RÁPIDO!'], [5.3, '¡ÁNDALE,\nÁNDALE!']];
+      for (let j = 0; j < lines.length; j++) if (t - dt < lines[j][0] && t >= lines[j][0]) { const P = L.peek[(n - 1 + j * 2) % n]; peekSay(L, P, lines[j][1], j === 2 ? 1.5 : 1.3, j === 2 ? '#C2273A' : '#2B2F45'); SFX.meow(P.i); } }
   }
   function updateLast(dt) {
     const L = last; if (!L) return;
     if (L.C.destroyed) { last = null; return; }
     L.t += dt; const t = L.t;
     if (L.peek) updatePeek(L, dt);
-    if (L.out) { L.out += dt; const u = Math.min(1, L.out / 0.3); L.C.alpha = 1 - u; L.top.scale.set(1 + 0.1 * u); if (u >= 1) { L.C.destroy({children: true}); last = null; } return; }
+    if (L.out) { L.out += dt; const u = Math.min(1, L.out / 0.3);
+      if (L.cast) { for (const o of [L.top, L.btn, L.arrow]) o.alpha = 1 - u; L.top.scale.set(1 + 0.1 * u); if (L.out > 1.5) { L.C.destroy({children: true}); last = null; } return; }   // los asomados se quedan a festejar
+      L.C.alpha = 1 - u; L.top.scale.set(1 + 0.1 * u); if (u >= 1) { L.C.destroy({children: true}); last = null; } return; }
     const sh = app.screen.height / hud.scale.y, a = Math.max(0, backOutE(Math.min(1, t / 0.5), 2.2));
     L.top.scale.set(a); L.top.y = sh * 0.2 - (1 - Math.min(1, t / 0.35)) * 120; L.top.rotation = Math.sin(t * 2.2) * 0.015;
     L.btn.scale.set(Math.max(0, backOutE(Math.min(1, Math.max(0, t - 0.25) / 0.4), 2.5)) * (L.give ? 0.92 : 1 + Math.sin(t * 4) * 0.02));
