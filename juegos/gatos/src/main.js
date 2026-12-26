@@ -4731,7 +4731,7 @@ async function main() {
   const menus = new Menus(app, {
     eyeImg, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv, modTex: modTexs(),
     // TORRE DE LA SUERTE (AB2 Tower of Fortune): premios de hechizos que se suman al inventario
-    smallMouseTex: mouseTex('small', 66, 'laugh'), dayStr, towerFree: new URLSearchParams(location.search).has('tower'),
+    smallMouseTex: mouseTex('small', 66, 'laugh'), bossFace: (expr, bruise = 0) => mouseTex('boss', 90, expr, false, null, bruise), dayStr, towerFree: new URLSearchParams(location.search).has('tower'),
     addSpell: (k, n) => { if (k === 'yarn') { yarnInv += n; saveYarn(); } else if (k === 'bal') { balInv += n; saveBal(); } else if (k === 'chi') { chiInv += n; saveChi(); } else if (k === 'ice') { iceInv += n; saveIce(); } else if (k === 'paw') { pawInv += n; savePaw(); } },
     onPlay: id => { daily = null; buildLevel(id, true); }, getDaily: dailyInfo, onDaily: startDaily,
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },

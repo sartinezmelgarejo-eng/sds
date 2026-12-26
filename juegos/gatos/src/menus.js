@@ -145,6 +145,7 @@ export class Menus {
     this.btn(this.T.hatBtn, () => { SFX.whoosh(); this.showHats('title'); }, 0.55, 110, H - 110, 4.1, this.newHats().length > 0);
     this.dailyBtn(300, H - 128, 4.2);
     this.towerBtn(500, H - 110, 4.25);
+    this.panicBtn(690, H - 110, 4.3);
   }
 
   // ---------- selector de niveles ----------
@@ -390,6 +391,67 @@ export class Menus {
       this.tw.push(() => { if (tm.destroyed) return false; const d = new Date(), left = 86400 - (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds());
         const v = `NUEVA SUBIDA EN ${Math.floor(left / 3600)}:${String(Math.floor(left / 60) % 60).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (v !== last) { last = v; tm.text = v; } }); }
   }
+  // ---------- ¡APACHURRA A LA JEFA! (AB2 King Pig Panic) ----------
+  // Una vez al día: 10 s para tocar a la Rata Jefa lo más rápido posible. Cada toque la aplasta (squash, cara apretada,
+  // estrellitas); a los 25/50 toques se va llenando de curitas; al final queda mareada. Premio: 1 hechizo + 1 por cada 20 toques (máx. 4).
+  // decisión tomada (revisar con Samuel): solo en el título; premio en hechizos (no hay monedas en el juego).
+  panicUsed() { if (this.o.towerFree) return false; try { return localStorage.getItem('gatos.panic') === this.o.dayStr?.(); } catch (e) { return false; } }
+  panicBtn(x, y, d) {
+    if (!this.o.bossFace || !this.o.addSpell) return;
+    this.T.panicBtn = this.T.panicBtn || btnTex(150, 'yellow', () => {});
+    const b = this.btn(this.T.panicBtn, () => { SFX.whoosh(); this.showPanic(); }, 0.55, x, y, d, !this.panicUsed());
+    const f = new Sprite(this.o.bossFace('laugh')); f.anchor.set(0.5); f.scale.set(0.62); f.y = -6; b.addChild(f);
+    return b;
+  }
+  showPanic() {
+    this.clear(); this.screen = 'panic'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
+    const S = this.o, T = this.T, used = this.panicUsed(), DUR = 10;
+    const kinds = ['yarnTex', 'balloonTex', 'chiliTex', 'blizTex', 'pawTex'].map((t, i) => [t, ['yarn', 'bal', 'chi', 'ice', 'paw'][i]]).filter(a => S[a[0]]);
+    T.empezar = T.empezar || tex(560, 220, k => ART.button(k, 10, 10, 540, 180, '#A6EA62', '#3C9A1C', (k2, x, y, h) => ART.strokedText(k2, '¡EMPEZAR!', x, y + 6, h * 0.38)), 1.5);
+    this.item(txt('¡APACHURRA A LA JEFA!', 104, '#FFE27A'), W / 2, 150, 2.3, 'drop');
+    this.btn(T.back, () => { SFX.whoosh(); this.showTitle(true); }, 0.62, 110, 110, 2.3);
+    const P = this.panic = {state: used ? 'used' : 'idle', n: 0, t: 0, sq: 0, fl: 0, wob: 0};
+    // la jefa en su cojín (reusa el cojín del armario de sombreros)
+    const stg = this.item(new Sprite(T.stage), W / 2, 1150, 2.35, 'pop', 1.1); stg.anchor.set(0.5);
+    const boss = new Sprite(S.bossFace(used ? 'blink' : 'laugh')); boss.anchor.set(0.5, 0.78);
+    const BS = 1.75; this.item(boss, W / 2, 1180, 2.45, 'pop', BS);
+    const info = this.item(txt(used ? '¡YA LA APACHURRASTE HOY!\nVUELVE MAÑANA' : '¡TÓCALA LO MÁS RÁPIDO QUE PUEDAS!\n10 SEGUNDOS', 58, used ? '#FFB04A' : '#FFFFFF'), W / 2, 330, 2.5);
+    const cnt = this.item(txt('0', 150, '#FFFFFF'), W / 2 + 640, 640, 2.6); cnt.alpha = used ? 0 : 1;
+    const lab = this.item(txt('TOQUES', 50, '#C9D2FF'), W / 2 + 640, 740, 2.6); lab.alpha = used ? 0 : 1;
+    // barra de tiempo
+    const bar = new Graphics(); this.item(bar, W / 2, 460, 2.6); bar.alpha = 0;
+    const drawBar = u => bar.clear().roundRect(-500, -26, 1000, 52, 26).fill(0x14163A).roundRect(-494, -20, 988 * Math.max(0, u), 40, 20).fill(u > 0.3 ? 0xFFC93C : 0xFF6A4A).roundRect(-500, -26, 1000, 52, 26).stroke({color: 0x1F2240, width: 8});
+    const it = () => this.items.find(q => q.o === boss);
+    const start = () => { if (P.state !== 'idle') return; P.state = 'go'; P.t = 0; bar.alpha = 1; drawBar(1); info.text = '¡AHORA!'; info.style.fill = '#A8F06A'; SFX.villain?.();
+      if (!this.o.towerFree) try { localStorage.setItem('gatos.panic', this.o.dayStr()); } catch (e) {}
+      const b = this.buttons.find(q => q.texture === T.empezar); if (b) { this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(q => q.o !== b); b.destroy(); } };
+    if (!used) this.btn(T.empezar, start, 0.62, W / 2 - 640, 700, 2.7, true);
+    boss.eventMode = 'static'; boss.cursor = 'pointer';
+    boss.on('pointerdown', e => { e.stopPropagation(); SFX.unlockAudio(); if (P.state === 'idle') start(); if (P.state !== 'go') return;
+      P.n++; P.sq = 1; P.fl = 0.13; cnt.text = String(P.n); cnt.scale.set(1.25); P.wob = (Math.random() - 0.5) * 0.3;
+      const br = P.n >= 50 ? 2 : P.n >= 25 ? 1 : 0; if (br !== P.br) { P.br = br; if (br) { SFX.star(br); this.burst2(W / 2, 800); } }
+      SFX.pop(); if (P.n % 6 === 0) SFX.squeak();
+      const lp = e.getLocalPosition ? e.getLocalPosition(this.box) : {x: W / 2, y: 900}; this.sparkAt(lp.x, lp.y); });
+    this.tw.push(dt => { if (boss.destroyed) return false; const a = it(); if (!a || this.t < a.t0 + a.dur) return;
+      if (P.state === 'go') { P.t += dt; drawBar(1 - P.t / DUR); if (P.t >= DUR) finish(); }
+      P.sq = Math.max(0, P.sq - dt * 7); P.fl -= dt; const k = P.sq;
+      boss.scale.set(BS * (1 + 0.22 * k), BS * (1 - 0.26 * k)); boss.rotation = P.wob * k + (P.state === 'done' ? Math.sin(this.t * 3) * 0.06 : Math.sin(this.t * 2) * 0.02);
+      const ex = P.state === 'done' ? ((this.t * 6 | 0) % 2 ? 'dizzy' : 'dizzy2') : P.fl > 0 ? 'flinch' : P.state === 'used' ? 'blink' : P.state === 'go' ? 'scared' : 'laugh';
+      const tx = S.bossFace(ex, P.br || 0); if (boss.texture !== tx) boss.texture = tx;
+      cnt.scale.set(Math.max(1, cnt.scale.x - dt * 2)); });
+    const finish = () => { P.state = 'done'; bar.alpha = 0; const nP = Math.min(4, 1 + Math.floor(P.n / 20)), loot = {};
+      for (let i = 0; i < nP; i++) { const [, k] = kinds[Math.floor(Math.random() * kinds.length)]; loot[k] = (loot[k] || 0) + 1; }
+      for (const k in loot) S.addSpell(k, loot[k]); this.gain = loot; SFX.win?.(); this.burst2(W / 2, 700);
+      info.text = `¡${P.n} TOQUES!  ¡LA DEJASTE MAREADA!`; info.style.fill = '#A8F06A';
+      // premio: los hechizos ganados en fila
+      const ks = Object.keys(loot), row = new Container(); ks.forEach((k, i) => { const tk = kinds.find(a => a[1] === k)[0], sp = new Sprite(S[tk]); sp.anchor.set(0.5); sp.scale.set(0.7); sp.x = (i - (ks.length - 1) / 2) * 210; row.addChild(sp);
+        const n = txt('×' + loot[k], 70, '#FFFFFF'); n.anchor.set(0.5); n.position.set(sp.x + 65, 55); row.addChild(n); });
+      this.item(row, W / 2 - 640, 640, this.t + 0.2);
+      this.btn(T.back, () => { SFX.whoosh(); this.showTitle(true); }, 0.8, W / 2 - 640, 1000, this.t + 0.6, true); P.res = {n: P.n, loot}; };
+  }
+  sparkAt(x, y) { const ps = [];
+    for (let i = 0; i < 5; i++) { const o = new Sprite(this.T.starSm), a = Math.random() * Math.PI * 2, v = 300 + Math.random() * 400; o.anchor.set(0.5); o.position.set(x, y); o.scale.set(0.4 + Math.random() * 0.4); this.box.addChild(o); ps.push({o, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 200, life: 0.45}); }
+    this.tw.push(dt => { for (const p of ps) { if (p.o.destroyed) continue; p.vy += 1400 * dt; p.o.x += p.vx * dt; p.o.y += p.vy * dt; p.o.rotation += 8 * dt; p.life -= dt; p.o.alpha = clamp01(p.life / 0.2); if (p.life <= 0) p.o.destroy(); } return ps.some(p => !p.o.destroyed); }); }
   burst2(x, y) { const ps = [];
     for (let i = 0; i < 14; i++) { const o = new Sprite(this.T.starSm), a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, v = 500 + Math.random() * 600;
       o.anchor.set(0.5); o.position.set(x, y); o.scale.set(0.5 + Math.random() * 0.7); this.box.addChild(o); ps.push({o, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vr: (Math.random() - 0.5) * 12, life: 0.7 + Math.random() * 0.4}); }
