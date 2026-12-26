@@ -178,7 +178,12 @@ export class Menus {
     const gt = this.o.goldOf?.(page) || 0, gn = this.o.goldIn?.(page) || 0;
     if (gt && this.goldTotal() > 0) { const full = gn >= gt;
       if (full) { const gl = new Graphics().circle(0, 0, 66).fill({color: 0xFFE27A, alpha: 0.3}); this.item(gl, W - 600, 112, 2.42, 'pop'); }
-      const gc = this.item(new Sprite(this.o.goldCan), W - 600, 112, 2.43, 'pop', 1 / 1.5 * 0.95); gc.anchor.set(0.5); gc.rotation = 0.14;
+      // MUNDO DORADO (decisión tomada, revisar con Samuel): con todas las latas del mundo, el contador se vuelve un botón dorado que late
+      // con "!"; al tocarlo da +1 de cada hechizo y +10 mechones a los 3 gatos (una vez por mundo, localStorage 'gatos.goldW').
+      if (full && !this.goldWGot(page) && this.o.addSpell) {
+        this.T.goldBtn = this.T.goldBtn || btnTex(150, 'yellow', (k, x, y, h) => { k.save(); k.translate(x, y + h * 0.02); k.rotate(0.12); ART.can(k, -h * 0.3, -h * 0.24, h * 0.6, h * 0.48, {tuna: true, gold: true, seed: 3}); k.restore(); });
+        const gb = this.btn(this.T.goldBtn, () => this.claimGoldW(page), 0.62, W - 600, 112, 2.43, true); this.newDot(gb); }
+      else { const gc = this.item(new Sprite(this.o.goldCan), W - 600, 112, 2.43, 'pop', 1 / 1.5 * 0.95); gc.anchor.set(0.5); gc.rotation = 0.14; }
       const gtx = this.item(txt(`${gn}/${gt}`, 56, full ? '#FFE27A' : '#FFFFFF'), W - 482, 116, 2.47); gtx.anchor.set(0.5); }
     // inventario de hechizos (AB2 lo muestra en el mapa): pastilla oscura bajo las estrellas, una fila en el orden de las cartas
     const SP = [['yarnTex', 'getYarn', 0.42, 0.15, '#E2CCFF'], ['balloonTex', 'getBalloon', 0.4, -0.12, '#FFC8DC'], ['chiliTex', 'getChili', 0.4, 0.1, '#FFC9A8'], ['blizTex', 'getIce', 0.42, -0.08, '#CDEFFF'], ['pawTex', 'getPaw', 0.4, 0.12, '#FFE2B8']]
@@ -252,6 +257,14 @@ export class Menus {
       const a = this.item(sp, 120 + i * 175, H - 90 + [0, -14, 6][i], 3.1 + i * 0.25, 'peek', 230 / c.tex.height, {ph: i * 2.3, tex: c.tex, blink: c.blink, i, poke: 0});
       sp.on('pointerdown', e => { e.stopPropagation(); SFX.unlockAudio(); SFX.meow(i); a.poke = 0.45; });
     });
+    // recién cobrado el premio del MUNDO DORADO: letrero (encima de todo) que cae al centro con chispas y se va solo
+    if (this.goldWMsg === page) { this.goldWMsg = null; const c = new Container();
+      const pill = new Graphics().roundRect(-640, -110, 1280, 220, 70).fill({color: 0x14163A, alpha: 0.82}).stroke({color: 0xFFE27A, width: 6});
+      const m1 = txt('¡MUNDO DORADO!', 104, '#FFE27A'), m2 = txt('+1 DE CADA HECHIZO  ·  +10 MECHONES', 50, '#FFFFFF'); m1.anchor.set(0.5); m2.anchor.set(0.5); m1.y = -28; m2.y = 58;
+      const gc1 = new Sprite(this.o.goldCan), gc2 = new Sprite(this.o.goldCan); for (const [g, x, r] of [[gc1, -545, -0.25], [gc2, 545, 0.25]]) { g.anchor.set(0.5); g.scale.set(0.9); g.position.set(x, -8); g.rotation = r; }
+      c.addChild(pill, gc1, gc2, m1, m2); const it = this.item(c, W / 2, 560, 2.75, 'drop');
+      setTimeout(() => { if (this.screen === 'select' && !c.destroyed) { this.burst2(W / 2 - 380, 520); this.burst2(W / 2 + 380, 520); SFX.star?.(2); } }, 900);
+      this.tw.push(() => { if (c.destroyed) return false; const a = (this.t - 7.5) / 0.6; if (a > 0) c.alpha = Math.max(0, 1 - a); if (a >= 1) { c.visible = false; return false; } return true; }); }
   }
 
   // RETO DEL DÍA (AB2 Daily Challenge): calendario con el número del día y la cara del gato del reto asomándose;
@@ -631,6 +644,12 @@ export class Menus {
   // Los sombreros se desbloquean con estrellas totales; el que se acaba de abrir sale con "¡NUEVO!".
   totalStars() { let n = 0; for (const w of this.o.worlds) for (const id of w.levels) { try { n += JSON.parse(localStorage.getItem('gatos.best.' + id) || 'null')?.stars || 0; } catch (e) {} } return n; }
   goldTotal() { return this.o.goldCount?.() || 0; }
+  goldWGot(p) { try { return !!(JSON.parse(localStorage.getItem('gatos.goldW') || '{}') || {})[p]; } catch (e) { return false; } }
+  claimGoldW(p) { if (this.goldWGot(p)) return; let g = {}; try { g = JSON.parse(localStorage.getItem('gatos.goldW') || '{}') || {}; } catch (e) {}
+    g[p] = 1; try { localStorage.setItem('gatos.goldW', JSON.stringify(g)); } catch (e) {}
+    const loot = {yarn: 1, bal: 1, chi: 1, ice: 1, paw: 1, fur: 10}; for (const k in loot) this.o.addSpell(k, loot[k]);
+    this.goldWN = (this.goldWN || 0) + 1; SFX.canOpen?.(); SFX.win?.(); this.burst2(W - 600, 112);
+    this.gain = {...loot}; this.goldWMsg = p; setTimeout(() => { if (this.screen === 'select' && this.page === p) this.showSelect(p); }, 450); }
   hatOpen(i, stars = this.totalStars()) { return this.o.allHats || (HAT_LIST[i][3] === 'gold' ? this.goldTotal() : stars) >= HAT_LIST[i][2]; }
   newHats() { let seen = []; try { seen = JSON.parse(localStorage.getItem('gatos.hatsSeen') || '[]'); } catch (e) {} const st = this.totalStars(); return HAT_LIST.filter((h, i) => HAT_LIST[i][2] > 0 && this.hatOpen(i, st) && !seen.includes(h[0])).map(h => h[0]); }
   hatIcon(h) {

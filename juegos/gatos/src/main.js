@@ -4857,8 +4857,9 @@ async function main() {
     if (first) { goldGot[levelId] = 1; try { localStorage.setItem(GOLD_KEY, JSON.stringify(goldGot)); } catch (e) {}
       const n = turnCat; if (n) { fur[n] = (fur[n] || 0) + 5; try { localStorage.setItem(FUR_KEY, JSON.stringify(fur)); } catch (e) {} } cam.shake(8); }
     const hatNow = first && Object.keys(goldGot).length === GOLD_HAT;   // justo la que completa el sombrero
-    if (hatNow) setTimeout(() => { SFX.star(3); }, 500);
-    const L = new Text({text: first ? '¡LATA DORADA!\n+5 MECHONES' + (hatNow ? '\n¡SOMBRERO NUEVO!' : '') : '¡LATA DORADA!', style: {fontFamily: 'Luckiest Guy', fontSize: 64, align: 'center', fill: '#FFE27A', stroke: {color: '#5A3A00', width: 12, join: 'round'}, dropShadow: {color: '#1F2240', distance: 6, angle: Math.PI / 2, blur: 0, alpha: 0.9}}});
+    const wp = WORLDS.findIndex(w => w.levels.includes(levelId)), wNow = first && wp >= 0 && WORLDS[wp].levels.filter(goldable).every(id => goldGot[id]);   // ...o la que completa el mundo
+    if (hatNow || wNow) setTimeout(() => { SFX.star(3); }, 500); if (wNow) setTimeout(() => { SFX.win(); cam.shake(10); }, 650);
+    const L = new Text({text: first ? '¡LATA DORADA!\n+5 MECHONES' + (hatNow ? '\n¡SOMBRERO NUEVO!' : '') + (wNow ? '\n¡MUNDO DORADO! PREMIO EN EL MAPA' : '') : '¡LATA DORADA!', style: {fontFamily: 'Luckiest Guy', fontSize: 64, align: 'center', fill: '#FFE27A', stroke: {color: '#5A3A00', width: 12, join: 'round'}, dropShadow: {color: '#1F2240', distance: 6, angle: Math.PI / 2, blur: 0, alpha: 0.9}}});
     L.anchor.set(0.5); L.position.set(x, y - 150); L.scale.set(0); front.addChild(L); G.lbl = L; G.ly = y - 150; }
   function clearRoom() {
     for (const d of dyn) { d.dead = true; if (d.frz && !d.frz.g.destroyed) d.frz.g.destroy(); if (d.lit?.fl) d.lit.fl.destroy(); if (d.dz) d.dz.forEach(st => st.destroy()); if (d.lamp) { d.lamp.glow.destroy(); d.lamp.cone.destroy(); d.lamp = null; } Composite.remove(engine.world, d.body); d.sprite.destroy(); d.shadow.destroy(); if (d.bar && !d.bar.destroyed) d.bar.destroy(); }
