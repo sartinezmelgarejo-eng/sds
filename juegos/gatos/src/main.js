@@ -258,6 +258,9 @@ async function main() {
     if (spell.run?.balls) for (const o of spell.run.balls) { if (o.fade || !o.body) continue; const p = o.body.position;
       if (o.ice) darkLight(p.x, p.y, 200 * (0.95 + 0.05 * Math.sin(time * 9 + p.x)), 0.6, 0xBFE8FF);
       else { const c = o.col ?? 0xFFE0C0; darkLight(p.x, p.y, 175, 0.55, (((c >> 16 & 255) + 255) >> 1) << 16 | (((c >> 8 & 255) + 255) >> 1) << 8 | ((c & 255) + 255) >> 1); } }
+    // ¡RATONES GLOBO! a oscuras: el ratón inflado transluce como farolito de papel rosa (más luz entre más inflado)
+    for (const d of dyn) { const I = d.infl; if (!I || d.dead || !(I.k > 1.15)) continue; const p = d.body.position, u = Math.min(1, (I.k - 1) / ((I.max || 2.3) - 1));
+      darkLight(p.x, p.y, d.r * I.k * 2.6, 0.5 * u * (0.92 + 0.08 * Math.sin(time * 5 + p.x)), 0xFFC4D6); }
     // ZARPAZO a oscuras: la pata mágica trae un resplandor dorado tenue y las garras destellan al barrer (se ve por dónde pasan)
     { const pr = spell.run?.type === 'paw' ? spell.run : null;
       if (pr?.g && !pr.arm.destroyed && pr.arm.visible) { darkLight(pr.arm.x, pr.arm.y, 620, 0.4, 0xFFD9A0);
