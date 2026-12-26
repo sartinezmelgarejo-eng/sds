@@ -162,7 +162,12 @@ export class Menus {
     this.item(txt('MUNDO ' + (page + 1), 54, '#C9D2FF'), W / 2, 150, 2.3);
     this.item(txt(wd.name, 120, page === 1 ? '#A8F06A' : page === 2 ? '#FF8A7A' : '#FFE27A'), W / 2, 250, 2.36, 'drop');
     this.btn(this.T.back, () => this.showTitle(true), 0.62, 110, 110, 2.3);
-    this.btn(this.T.hatBtn, () => { SFX.whoosh(); this.showHats('select'); }, 0.62, 300, 110, 2.35, this.newHats().length > 0);
+    const hb = this.btn(this.T.hatBtn, () => { SFX.whoosh(); this.showHats('select'); }, 0.62, 300, 110, 2.35, this.newHats().length > 0);
+    // recién cobrados MECHONES (misiones/torre/¡apachurra!): bolita de pelo con "+n" que cae junto al armario de sombreros (ahí se ve el nivel) y el botón late
+    if (this.gain?.fur && this.o.furTex) { const f = this.gain.fur;
+      const tf = this.item(new Sprite(this.o.furTex), 262, 212, 2.85, 'drop', 0.5); tf.anchor.set(0.5); tf.rotation = 0.18;
+      const ft = this.item(txt('+' + f, 54, '#A8F06A'), 348, 216, 2.95, 'drop'); ft.anchor.set(0.5);
+      const it = this.items.find(q => q.o === hb); if (it) it.pulse = true; delete this.gain.fur; }
     this.dailyBtn(520, 128, 2.38);
     this.towerBtn(735, 118, 2.42);
     const st = this.item(new Sprite(this.T.starBig), W - 330, 110, 2.4); st.anchor.set(0.5);
@@ -500,6 +505,14 @@ export class Menus {
       else if (o.k === 'star3') { put(T.starOn, 62, -44, 14, -0.2); put(T.starOn, 62, 44, 14, 0.2); put(T.starOn, 78, 0, -14); }
       else if (o.k === 'power') put(T.qPow, 120);
       else if (o.k === 'multi' && I.mice) { put(I.mice, 84, -30, 14, -0.25); put(I.mice, 84, 30, -8, 0.2); }
+      else if (o.k === 'tnt' && I.tnt) { put(I.tnt, 104, 0, 8, -0.08); const f = new Graphics(); for (let j = 0; j < 7; j++) { const a = -Math.PI / 2 + (j - 3) * 0.42; f.moveTo(Math.cos(a) * 26, -30 + Math.sin(a) * 26).lineTo(Math.cos(a) * 50, -30 + Math.sin(a) * 50); } f.stroke({color: 0xFFE27A, width: 7, cap: 'round'}); c.addChild(f); }
+      else if (o.k === 'strike') { const g = new Graphics().star(0, 0, 14, 70, 48).fill(0xFFB02E).stroke({color: 0x1F2240, width: 6, join: 'round'}); g.rotation = 0.1; c.addChild(g);
+        const t = txt('¡CHUZA!', 30, '#FFFFFF'); t.anchor.set(0.5); t.rotation = -0.12; c.addChild(t); }
+      else if (o.k === 'wake' && I.wake) { put(I.wake, 118, -6, 10); for (const [x, y, sz] of [[34, -34, 30], [52, -58, 24]]) { const z = txt('Z', sz, '#CFE6FF'); z.anchor.set(0.5); z.position.set(x, y); z.rotation = 0.2; c.addChild(z); }
+        const bang = txt('!', 46, '#FFE27A'); bang.anchor.set(0.5); bang.position.set(-50, -36); bang.rotation = -0.25; c.addChild(bang); }
+      else if (o.k === 'daily') { const g = new Graphics().roundRect(-48, -46, 96, 96, 14).fill(0xFFFFFF).stroke({color: 0x1F2240, width: 6}).roundRect(-48, -46, 96, 32, 14).fill(0xE8433A).rect(-48, -26, 96, 12).fill(0xE8433A)
+          .roundRect(-48, -46, 96, 96, 14).stroke({color: 0x1F2240, width: 6}).roundRect(-28, -56, 10, 22, 5).fill(0x1F2240).roundRect(18, -56, 10, 22, 5).fill(0x1F2240); g.rotation = -0.08; c.addChild(g);
+        const t = txt(String(new Date().getDate()), 48, '#E8433A'); t.anchor.set(0.5); t.position.set(2, 18); t.rotation = -0.08; c.addChild(t); }
       else if (I[o.k]) put(I[o.k], o.k === 'mice' ? 118 : 112, 0, o.k === 'mice' ? 4 : 0, o.k === 'mice' ? 0 : 0.08);
     return c; }
   showQuests(from = this.questFrom || 'select') {
