@@ -649,6 +649,7 @@ export class Menus {
     this.btn(this.T.back, () => { SFX.whoosh(); this.o.onHatsClose?.(); from === 'title' ? this.showTitle(true) : this.showSelect(); }, 0.62, 110, 110, 2.3);
     const st = this.item(new Sprite(this.T.starBig), W - 330, 110, 2.4); st.anchor.set(0.5);
     this.item(txt(String(stars), 64, '#FFFFFF'), W - 210, 116, 2.45);
+    const gT = this.goldTotal(); if (gT > 0) { const gc = this.item(new Sprite(this.o.goldCan), W - 560, 112, 2.43, 'pop', 1 / 1.5 * 0.95); gc.anchor.set(0.5); gc.rotation = 0.14; this.item(txt(String(gT), 64, '#FFE27A'), W - 450, 116, 2.47); }
     // escenario: foco, cojín y el gato posando
     const sp0 = this.item(new Sprite(this.T.spot), 640, 290, 2.35, 'fade'); sp0.anchor.set(0.5, 0); sp0.alpha = 0;
     const cu = this.item(new Sprite(this.T.stage), 640, 1110, 2.4); cu.anchor.set(0.5);
