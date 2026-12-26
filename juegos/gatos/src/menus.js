@@ -205,7 +205,7 @@ export class Menus {
       if (open) {
         const num = txt(String(i + 1), 150, now ? '#FFFFFF' : '#FFE27A'); num.anchor.set(0.5); num.y = -28; tile.addChild(num);
         for (let s = 0; s < 3; s++) { const sp = new Sprite((recs[i]?.stars || 0) > s ? this.T.starOn : this.T.starOff); sp.anchor.set(0.5); sp.scale.set(1 / 1.5 * (s === 1 ? 1.15 : 0.95)); sp.position.set((s - 1) * 72, 88 - (s === 1 ? 12 : 0)); tile.addChild(sp); }
-        if (recs[i]) { const tn = new Sprite(this.T.tuna); tn.anchor.set(0.5); tn.scale.set(1 / 1.5 * 0.9); tn.position.set(108, -112); tn.rotation = 0.18; tile.addChild(tn); }
+        if (recs[i]) { const gd = this.o.hasGold?.(lv[i]), tn = new Sprite(gd ? this.o.goldCan : this.T.tuna); if (gd) { const gl = new Graphics().circle(108, -112, 62).fill({color: 0xFFE27A, alpha: 0.35}); tile.addChild(gl); } tn.anchor.set(0.5); tn.scale.set(1 / 1.5 * 0.9 * (gd ? 1.25 : 1)); tn.position.set(108, -112); tn.rotation = 0.18; tile.addChild(tn); }
         tile.eventMode = 'static'; tile.cursor = 'pointer'; tile.base = 1;
         tile.on('pointerdown', e => { e.stopPropagation(); tile.pressed = true; tile.scale.set(0.9); SFX.unlockAudio(); SFX.click(); });
         tile.on('pointerupoutside', () => { tile.pressed = false; tile.scale.set(1); });
