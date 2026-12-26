@@ -385,7 +385,7 @@ async function main() {
     hand.visible = want;
     const letGo = () => { if (sling.held) { sling.held = false; sling.pull = {x: 0, y: 0}; sling.pv = {x: 0, y: 0}; } }; // la bolsa regresa sola con el resorte
     // pista para elegir gato: si el jugador duda >3.5 s y nunca ha cambiado de gato, la manita toca a uno de la fila
-    readyIdle = state === 'ready' && !sling.aiming && !ui.cardOpen ? readyIdle + dt : 0; // (la carta de GATO NUEVO congela la espera: sin manitas ni avisos detrás de la carta)
+    readyIdle = state === 'ready' && !sling.aiming && !ui.cardOpen && !gainQ.length ? readyIdle + dt : 0; // (la carta de GATO NUEVO congela la espera: sin manitas ni avisos detrás de la carta)
     const tq = !want && !ui.cardOpen && levelId !== LEVELS[0] && readyIdle > 3.5 && onSling && !swappedEver() && queue.find(q => q.name !== onSling.name && !q.hop);
     const tcd = tq && cards.get(tq.id); cardHand.visible = !!tcd;
     if (tcd) { swapT += dt; const c = swapT % 1.8, u = Math.min(1, c / 0.45), e = 1 - Math.pow(1 - u, 3);
