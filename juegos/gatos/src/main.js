@@ -4817,7 +4817,7 @@ async function main() {
     // ¡va por la lata! (cerca y acercándose): los ratones dejan de ver al gato y voltean a SU lata; el más cercano a ella grita
     if (gd < 900 && (gx * v.x + gy * v.y) / (gd * (Math.hypot(v.x, v.y) || 1)) > 0.55) { goldEye = {x: G.x, y: c.y};
       if (G.warn !== f) { G.warn = f; goldWarnN++;
-        const m = dyn.filter(d => d.mat === 'mouse' && !d.dead && !d.zz).sort((a, b) => Math.hypot(a.body.position.x - G.x, a.body.position.y - c.y) - Math.hypot(b.body.position.x - G.x, b.body.position.y - c.y))[0];
+        const m = dyn.filter(d => d.mat === 'mouse' && !d.dead && !d.zz).map(d => [d, Math.hypot(d.body.position.x - G.x, d.body.position.y - c.y) + (Math.abs(d.body.position.x - G.x) < 260 ? 900 : 0)]).sort((a, b) => a[1] - b[1])[0]?.[0];   // el más cercano que NO esté justo debajo (su globo taparía la lata)
         if (m) { say(m, ['¡LA LATA DE ORO NO!', '¡VA POR EL ORO!', '¡CUIDEN LA LATA!'][goldWarnN % 3], 1.3); SFX.squeak(); } } }
     if (Math.hypot(p.x - G.x, p.y - c.y) < rr + 70) takeGold(f);
   }
