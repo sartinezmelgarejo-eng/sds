@@ -253,6 +253,12 @@ async function main() {
       if (d.heat) { const u = Math.min(1, d.heat.t / HEAT); darkLight(p.x, p.y, (110 + d.w * 0.5) * (0.7 + 0.5 * u) * (0.94 + 0.06 * Math.sin(time * 41)), 0.35 + 0.5 * u, 0xFF7840); } }
     // lámparas del nivel que siguen prendidas
     for (const d of dyn) if (d.lamp && !d.lamp.off && d.lamp.glow) darkLight(d.lamp.glow.x, d.lamp.glow.y, 330, 0.8 * (d.lamp.lit ?? 1), 0xFFD8A0);
+    // HECHIZOS a oscuras: las bolas de estambre traen un brillito de su color (se ven caer) y los carámbanos de la VENTISCA brillan azul hielo;
+    // lo congelado guarda un resplandor frío tenue que respira (la escarcha "se ve" en la noche)
+    if (spell.run?.balls) for (const o of spell.run.balls) { if (o.fade || !o.body) continue; const p = o.body.position;
+      if (o.ice) darkLight(p.x, p.y, 200 * (0.95 + 0.05 * Math.sin(time * 9 + p.x)), 0.6, 0xBFE8FF);
+      else { const c = o.col ?? 0xFFE0C0; darkLight(p.x, p.y, 175, 0.55, (((c >> 16 & 255) + 255) >> 1) << 16 | (((c >> 8 & 255) + 255) >> 1) << 8 | ((c & 255) + 255) >> 1); } }
+    for (const d of dyn) if (d.frz && !d.dead) { const p = d.body.position; darkLight(p.x, p.y, 70 + Math.max(d.w, d.h) * 0.6, 0.2 + 0.06 * Math.sin(time * 2.1 + p.x * 0.01), 0xA8D8FF); }
     // el gato en vuelo alumbra a un ratón escondido → ¡NOS VIERON! (uno por tiro, sólo antes del primer golpe)
     if (flying && !flying.hit && dark.seenBy !== flying && K > 0.9) { const p = flying.body.position;
       let m = null, md = 470; for (const d of dyn) { if (d.mat !== 'mouse' || d.dead || d.zz || d.boss || d.body.position.x < p.x + 60) continue; const q = Math.hypot(d.body.position.x - p.x, d.body.position.y - p.y); if (q < md) { md = q; m = d; } }
