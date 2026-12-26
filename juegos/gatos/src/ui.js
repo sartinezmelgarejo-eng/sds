@@ -61,8 +61,8 @@ export function bounceButtons(list, dt) {
 }
 
 export class UI {
-  constructor(app, {onRetry, onNext, onMenu, onPause, mouseTex, cats}) {
-    this.app = app; this.cats = cats || []; this.onRetry = onRetry; this.onNext = onNext; this.onMenu = onMenu; this.mouseTex = mouseTex;
+  constructor(app, {onRetry, onNext, onMenu, onPause, mouseTex, cats, furTex}) {
+    this.app = app; this.cats = cats || []; this.furTex = furTex; this.onRetry = onRetry; this.onNext = onNext; this.onMenu = onMenu; this.mouseTex = mouseTex;
     this.hud = new Container(); this.overlay = new Container(); this.overlay.visible = false;
     app.stage.addChild(this.hud, this.overlay);
     this.T = {
@@ -264,7 +264,8 @@ export class UI {
     this.furRows = [];
     if (r.win && r.fur && r.fur.length && this.cats.length) {
       const t0 = 0.9 + r.stars * 0.55 + 0.35, X = -470, BW = 190, Y0 = r.final ? -300 : 26 + (3 - r.fur.length) * 33;
-      const hd = add(txt('MECHONES', 28, '#FFD9A8'), X - 75, Y0 - 58); hd.anchor.set(0, 0.5); A.push({o: hd, t0: t0 - 0.1, dur: 0.3, k: 'pop'});
+      const hd = add(txt('MECHONES', 28, '#FFD9A8'), X - 75, Y0 - 58); hd.anchor.set(0, 0.5);
+      if (this.furTex) { const ic = add(new Sprite(this.furTex), X - 75 + hd.width + 28, Y0 - 62); ic.anchor.set(0.5); ic.rotation = 0.2; A.push({o: ic, t0: t0, dur: 0.35, k: 'pop', s: 0.36}); } A.push({o: hd, t0: t0 - 0.1, dur: 0.3, k: 'pop'});
       r.fur.forEach((f, j) => { const row = add(new Container(), X, Y0 + j * 66), c = this.cats[f.i];
         const face = new Sprite(c.tex); face.anchor.set(c.ax, c.ay); face.scale.set(0.15); face.position.set(-34, 14); row.addChild(face);
         const bg = new Graphics().roundRect(10, 2, BW, 24, 12).fill(0x14163A).stroke({color: 0x0A0B22, width: 4}); row.addChild(bg);

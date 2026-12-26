@@ -290,7 +290,7 @@ export class Menus {
   showTower(from = this.towerFrom || 'select') {
     this.towerFrom = from; const back = () => { SFX.whoosh(); from === 'title' ? this.showTitle(true) : this.showSelect(); };
     this.clear(); this.screen = 'tower'; this.root.visible = true; this.t = 2.3; this.phase0 = 2.3; this.whooshed = true;
-    const S = this.o, SPK = {yarn: ['yarnTex', 0.5, '#E2CCFF', 'ESTAMBRE'], bal: ['balloonTex', 0.48, '#FFC8DC', 'RATONES GLOBO'], chi: ['chiliTex', 0.48, '#FFC9A8', 'CHILE'], ice: ['blizTex', 0.5, '#CDEFFF', 'VENTISCA'], paw: ['pawTex', 0.48, '#FFE2B8', 'ZARPAZO']};
+    const S = this.o, SPK = {yarn: ['yarnTex', 0.5, '#E2CCFF', 'ESTAMBRE'], bal: ['balloonTex', 0.48, '#FFC8DC', 'RATONES GLOBO'], chi: ['chiliTex', 0.48, '#FFC9A8', 'CHILE'], ice: ['blizTex', 0.5, '#CDEFFF', 'VENTISCA'], paw: ['pawTex', 0.48, '#FFE2B8', 'ZARPAZO'], fur: ['furTex', 0.5, '#FFD9A8', 'MECHONES']};
     const kinds = Object.keys(SPK).filter(k => S[SPK[k][0]]);
     const T = this.T;
     T.box = T.box || tex(300, 270, k => ART.cardboard(k, 20, 40, 260, 210, {seed: 11}), 1.5);
@@ -331,7 +331,8 @@ export class Menus {
     const msg = this.item(txt(used ? '¡YA SUBISTE HOY!\nVUELVE MAÑANA' : '¡ELIGE UNA CAJA!', 70, used ? '#FFB04A' : '#FFFFFF'), W / 2 + 280, 420, 2.6);
     const BX = [W / 2 - 140, W / 2 + 280, W / 2 + 700], BY = 840;
     const setFloorLook = () => fl.forEach((c, i) => { c.base.texture = i < R.floor ? T.floor : i === R.floor ? T.floorOn : T.floorOff; });
-    const pickPrize = f => { const w = kinds.map(k => k === 'paw' ? 0.5 + f * 0.25 : 1), tot = w.reduce((a, b) => a + b, 0); let r = Math.random() * tot, i = 0; while ((r -= w[i]) > 0 && i < w.length - 1) i++; return {k: kinds[i], n: GIVE[f]}; };
+    const pickPrize = f => { const fk = this.o.towerPrize; if (fk && kinds.includes(fk)) return {k: fk, n: fk === 'fur' ? GIVE[f] * 3 : GIVE[f]};   // (prueba: GAME.menus.o.towerPrize)
+      const w = kinds.map(k => k === 'paw' ? 0.5 + f * 0.25 : 1), tot = w.reduce((a, b) => a + b, 0); let r = Math.random() * tot, i = 0; while ((r -= w[i]) > 0 && i < w.length - 1) i++; return {k: kinds[i], n: kinds[i] === 'fur' ? GIVE[f] * 3 : GIVE[f]}; };   // mechones: ×3 por caja (para los 3 gatos)
     const deal = () => {   // cajas nuevas del piso: caen desde arriba con rebote
       for (const b of R.boxes) b.c.destroy({children: true}); R.boxes = []; R.state = 'pick';
       const mouseAt = R.floor === 0 ? -1 : Math.floor(Math.random() * 3);

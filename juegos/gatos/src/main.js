@@ -444,6 +444,20 @@ async function main() {
   const furInfo = n => { const x = fur[n] || 0, l = furLv(n), a = FUR_XP[l - 1], b = FUR_XP[l]; return {xp: x, lv: l, a, b: b ?? a, max: l >= FUR_XP.length}; };
   const furBonus = n => 1 + 0.02 * (furLv(n) - 1);
   let turnCat = null, shotCats = [];
+  // ícono de MECHÓN (premio de la torre, encabezado del panel): tres mechones de pelo atigrado crema/naranja con rayitas
+  const tuftTex = canvasTex(140, 140, k => {
+    // MECHÓN = bolita de pelo atigrado (como la que dejan los gatos): orilla de picos de pelo, degradado crema→naranja, rayas y brillo
+    const cx = 70, cy = 76, R = 44, N = 46, spiky = (r0, sp) => { k.beginPath(); for (let i = 0; i <= N * 2; i++) { const a = i / (N * 2) * Math.PI * 2, r = i % 2 ? r0 + sp * (0.7 + 0.3 * Math.sin(i * 2.7)) : r0; k.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.94); } k.closePath(); };
+    k.lineJoin = 'round'; k.lineCap = 'round';
+    // dos pelitos sueltos que salen arriba
+    for (const [x, d] of [[62, -1], [80, 1]]) { k.beginPath(); k.moveTo(x, cy - R + 4); k.bezierCurveTo(x + d * 6, cy - R - 16, x - d * 14, cy - R - 22, x + d * 4, cy - R - 34); k.lineWidth = 9; k.strokeStyle = '#2A1F3D'; k.stroke(); k.lineWidth = 4; k.strokeStyle = '#F2CC98'; k.stroke(); }
+    spiky(R + 2, 11); k.fillStyle = '#2A1F3D'; k.fill();
+    spiky(R - 3, 9); const g = k.createRadialGradient(cx - 14, cy - 16, 2, cx, cy, R + 8); g.addColorStop(0, '#FFF8EC'); g.addColorStop(0.5, '#F3CF9C'); g.addColorStop(1, '#D08F4E'); k.fillStyle = g; k.fill();
+    // rayas atigradas (arcos cafés con orilla dentada)
+    k.strokeStyle = 'rgba(120,66,26,0.7)'; k.lineWidth = 6;
+    for (const [r, a0, a1] of [[30, 3.6, 4.6], [22, 0.3, 1.3], [34, 5.2, 6.0], [16, 2.4, 3.2]]) { k.beginPath(); for (let a = a0; a <= a1; a += 0.08) { const rr = r + Math.sin(a * 22) * 2.5; k.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } k.stroke(); }
+    k.fillStyle = 'rgba(255,255,255,0.8)'; k.beginPath(); k.ellipse(cx - 17, cy - 19, 10, 6, -0.6, 0, 7); k.fill();
+  }, 1.5);
   const addScore = (v, x, y, color, big, k) => { if (turnCat && state === 'flying' && !k) v = Math.round(v * furBonus(turnCat) / 10) * 10; score += v; fx.points(x, y, v, color, big, k); SFX.points(); };
   // ---------- Destructómetro (AB2): romper bloques llena la barra; al llenarse cae un GATO EXTRA a la fila ----------
   // umbrales = 38 % y 80 % de los puntos de bloques del nivel (máx. 2 gatos extra por intento)
@@ -1838,8 +1852,8 @@ async function main() {
     if (q.extra) { const b = new Graphics(); b.circle(0, 2, 24).fill(0x1F2240); b.circle(0, 0, 24).fill(0xFFD860).stroke({color: 0x1F2240, width: 5});
       b.rect(-11, -3.5, 22, 7).fill(0x1F2240); b.rect(-3.5, -11, 7, 22).fill(0x1F2240); b.position.set(CARD_W / 2 - 14, -CARD_H / 2 + 12); c.addChild(b); front.push(b); }
     // nivel del gato (mechones): escudito arriba a la izquierda como el nivel del pájaro en las cartas de AB2
-    { const lv = furLv(q.name), b = new Graphics(), x = -CARD_W / 2 + 18, y = -CARD_H / 2 + 16;
-      b.roundRect(-22, -20, 44, 44, 12).fill(0x10122E); b.roundRect(-22, -24, 44, 44, 12).fill(lv >= FUR_XP.length ? 0xFFB020 : 0x4C5BD4).stroke({color: 0x10122E, width: 5});
+    { const lv = furLv(q.name), b = new Container(), bg = new Graphics(), x = -CARD_W / 2 + 18, y = -CARD_H / 2 + 16;
+      b.addChild(bg); bg.roundRect(-22, -20, 44, 44, 12).fill(0x10122E); bg.roundRect(-22, -24, 44, 44, 12).fill(lv >= FUR_XP.length ? 0xFFB020 : 0x4C5BD4).stroke({color: 0x10122E, width: 5});
       const t = new Text({text: String(lv), style: {fontFamily: 'Luckiest Guy', fontSize: 30, fill: '#FFFFFF', stroke: {color: '#10122E', width: 5, join: 'round'}}}); t.anchor.set(0.5); t.position.set(0, -1); b.addChild(t);
       b.position.set(x, y); b.rotation = -0.08; c.addChild(b); front.push(b); c.lvB = b; }
     c.eventMode = 'static'; c.cursor = 'pointer'; c.hitArea = {contains: (x, y) => Math.abs(x) < CARD_W / 2 + 6 && Math.abs(y) < CARD_H / 2 + 10};
@@ -4746,14 +4760,14 @@ async function main() {
     onNext: () => { daily = null; buildLevel(LEVELS[(LEVELS.indexOf(levelId) + 1) % LEVELS.length], true); },
     onMenu: () => { ui.hide(); if (daily) { daily = null; buildLevel(levelId, false); } menus.showSelect((level.world || 1) - 1); },
     onPause: () => pause(),
-    mouseTex: mouseTex('boss', 66, 'laugh'), cats: bigCats,
+    mouseTex: mouseTex('boss', 66, 'laugh'), cats: bigCats, furTex: tuftTex,
   });
   let hatDirty = false; const QS0 = new URLSearchParams(location.search);
   const menus = new Menus(app, {
     eyeImg, furInfo, cats: bigCats, worlds: WORLDS, roomsOf: id => 1 + (levels[id]?.rooms?.length || 0), bossTex: mouseTex('boss', 66, 'laugh'), yarnTex: yarnTex[5], getYarn: () => yarnInv, balloonTex, getBalloon: () => balInv, chiliTex, getChili: () => chiInv, blizTex, getIce: () => iceInv, pawTex: pawCardTex, getPaw: () => pawInv, modTex: modTexs(),
     // TORRE DE LA SUERTE (AB2 Tower of Fortune): premios de hechizos que se suman al inventario
     smallMouseTex: mouseTex('small', 66, 'laugh'), bossFace: (expr, bruise = 0) => mouseTex('boss', 90, expr, false, null, bruise), dayStr, towerFree: new URLSearchParams(location.search).has('tower'),
-    addSpell: (k, n) => { if (k === 'yarn') { yarnInv += n; saveYarn(); } else if (k === 'bal') { balInv += n; saveBal(); } else if (k === 'chi') { chiInv += n; saveChi(); } else if (k === 'ice') { iceInv += n; saveIce(); } else if (k === 'paw') { pawInv += n; savePaw(); } },
+    addSpell: (k, n) => { if (k === 'yarn') { yarnInv += n; saveYarn(); } else if (k === 'bal') { balInv += n; saveBal(); } else if (k === 'chi') { chiInv += n; saveChi(); } else if (k === 'ice') { iceInv += n; saveIce(); } else if (k === 'paw') { pawInv += n; savePaw(); } else if (k === 'fur') { for (const c of ['mako', 'omi', 'miu']) fur[c] = Math.min(FUR_XP[FUR_XP.length - 1], (fur[c] || 0) + n); try { localStorage.setItem(FUR_KEY, JSON.stringify(fur)); } catch (e) {} } }, furTex: tuftTex,
     onPlay: id => { daily = null; buildLevel(id, true); }, getDaily: dailyInfo, onDaily: startDaily,
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },
     getHat: n => hats[n] || 'none', onHat: (n, h) => { setHat(n, h); hatDirty = true; }, allHats: QS0.has('allhats'),
