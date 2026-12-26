@@ -388,9 +388,7 @@ export class Menus {
       // cajas cerradas (grises) con el reloj de la siguiente subida (a medianoche), como el contador de AB2
       BX.forEach((x, i) => { const c = new Container(), body = new Sprite(T.box), lid = new Sprite(T.lid); body.anchor.set(0.5, 0.62); lid.anchor.set(0.5); lid.y = -150; body.scale.set(1 / 1.5 * 1.25); lid.scale.set(1 / 1.5 * 1.25);
         c.addChild(body, lid); const lk = new Sprite(T.lock); lk.anchor.set(0.5); lk.scale.set(1 / 1.5); lk.y = -10; c.addChild(lk); body.tint = lid.tint = 0x9AA0B8; this.item(c, x, BY, 2.6 + i * 0.08); });
-      const tm = this.item(txt('', 64, '#FFFFFF'), W / 2 + 280, 1185, 2.8); let last = '';
-      this.tw.push(() => { if (tm.destroyed) return false; const d = new Date(), left = 86400 - (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds());
-        const v = `NUEVA SUBIDA EN ${Math.floor(left / 3600)}:${String(Math.floor(left / 60) % 60).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (v !== last) { last = v; tm.text = v; } }); }
+      this.countdown('NUEVA SUBIDA EN', W / 2 + 280, 1185, 2.8); }
   }
   // ---------- ¡APACHURRA A LA JEFA! (AB2 King Pig Panic) ----------
   // Una vez al día: 10 s para tocar a la Rata Jefa lo más rápido posible. Cada toque la aplasta (squash, cara apretada,
@@ -399,6 +397,10 @@ export class Menus {
   // puntito rojo con "!" en la esquina del botón (AB2: hay algo gratis esperándote)
   newDot(b) { const g = new Graphics().circle(0, 5, 34).fill(0x7A1010).circle(0, 0, 34).fill(0xE5341E).stroke({color: 0xFFFFFF, width: 7}); const t = txt('!', 50, '#FFFFFF', 0.12); t.anchor.set(0.5); t.y = 2; g.addChild(t);
     g.position.set(78, -84); b.addChild(g); this.tw.push(() => { if (g.destroyed) return false; const u = (this.t * 1.6) % 1; g.scale.set(1 + (u < 0.2 ? Math.sin(u / 0.2 * Math.PI) * 0.22 : 0)); }); return g; }
+  // reloj hasta medianoche (siguiente partida gratis de un minijuego)
+  countdown(lbl, x, y, d) { const tm = this.item(txt('', 64, '#FFFFFF'), x, y, d); let last = '';
+    this.tw.push(() => { if (tm.destroyed) return false; const D = new Date(), left = 86400 - (D.getHours() * 3600 + D.getMinutes() * 60 + D.getSeconds());
+      const v = `${lbl} ${Math.floor(left / 3600)}:${String(Math.floor(left / 60) % 60).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (v !== last) { last = v; tm.text = v; } }); return tm; }
   panicUsed() { if (this.o.towerFree) return false; try { return localStorage.getItem('gatos.panic') === this.o.dayStr?.(); } catch (e) { return false; } }
   panicBtn(x, y, d) {
     if (!this.o.bossFace || !this.o.addSpell) return;
@@ -431,6 +433,7 @@ export class Menus {
       if (!this.o.towerFree) try { localStorage.setItem('gatos.panic', this.o.dayStr()); } catch (e) {}
       const b = this.buttons.find(q => q.texture === T.empezar); if (b) { this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(q => q.o !== b); b.destroy(); } };
     if (!used) this.btn(T.empezar, start, 0.62, W / 2 - 640, 700, 2.7, true);
+    else this.countdown('OTRA VEZ EN', W / 2, 1400, 2.7);
     boss.eventMode = 'static'; boss.cursor = 'pointer';
     boss.on('pointerdown', e => { e.stopPropagation(); SFX.unlockAudio(); if (P.state === 'idle') start(); if (P.state !== 'go') return;
       P.n++; P.sq = 1; P.fl = 0.13; cnt.text = String(P.n); cnt.scale.set(1.25); P.wob = (Math.random() - 0.5) * 0.3;
