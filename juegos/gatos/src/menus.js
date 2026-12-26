@@ -173,7 +173,11 @@ export class Menus {
       this.item(pill, pcx, py, 2.48);
       SP.forEach(([tk, gk, sc, rot, col], i) => { const cx = pcx - PW / 2 + 12 + ST / 2 + i * ST;
         const ic = this.item(new Sprite(this.o[tk]), cx - ST * 0.21, py - 2, 2.5 + i * 0.05, 'pop', sc * (ST / 172)); ic.anchor.set(0.5); ic.rotation = rot;
-        const n = this.item(txt('×' + this.o[gk](), ST > 150 ? 56 : 50, col), cx + ST * 0.26, py + 4, 2.55 + i * 0.05); n.anchor.set(0.5); }); }
+        const n = this.item(txt('×' + this.o[gk](), ST > 150 ? 56 : 50, col), cx + ST * 0.26, py + 4, 2.55 + i * 0.05); n.anchor.set(0.5);
+        // recién ganado en la TORRE: "+n" verde que cae sobre el número y el ícono late (como AB2 al cobrar premios)
+        const g = this.gain?.[{yarnTex: 'yarn', balloonTex: 'bal', chiliTex: 'chi', blizTex: 'ice', pawTex: 'paw'}[tk]];
+        if (g) { this.item(txt('+' + g, 50, '#A8F06A'), cx + ST * 0.1, py - 78, 2.9 + i * 0.12, 'drop'); const it = this.items.find(q => q.o === ic); if (it) it.pulse = true; } });
+      this.gain = null; }
     // flechas para cambiar de mundo (como las páginas de episodios de AB2)
     if (page > 0) this.btn(this.T.prevW, () => { SFX.whoosh(); this.showSelect(page - 1); }, 0.6, 110, 770, 2.6);
     if (page < WS.length - 1) this.btn(this.T.nextW, () => { SFX.whoosh(); this.showSelect(page + 1); }, 0.6, W - 110, 770, 2.6, worldOpen(page + 1));
@@ -371,7 +375,7 @@ export class Menus {
         setTimeout(() => { if (this.tower === R && this.screen === 'tower') R.boxes.filter(o => o !== B).forEach(o => openBox(o, false)); }, 500);
       }, 820); };
     const killBtns = () => { for (const b of [R.bC, R.bS]) if (b && !b.destroyed) { this.buttons.splice(this.buttons.indexOf(b), 1); this.items = this.items.filter(a => a.o !== b); b.destroy(); } R.bC = R.bS = null; };
-    const cash = () => { killBtns(); R.state = 'cashed'; for (const k in R.loot) this.o.addSpell(k, R.loot[k]); SFX.win?.(); this.burst2(W / 2 + 280, 1390);
+    const cash = () => { killBtns(); R.state = 'cashed'; for (const k in R.loot) this.o.addSpell(k, R.loot[k]); this.gain = {...R.loot}; SFX.win?.(); this.burst2(W / 2 + 280, 1390);
       msg.text = '¡BOTÍN COBRADO!'; msg.style.fill = '#A8F06A'; lootC.scale.set(1.12); this.tw.push(dt => { const s = lootC.scale.x - (lootC.scale.x - 1) * Math.min(1, dt * 6); lootC.scale.set(s); return Math.abs(s - 1) > 0.002; });
       this.btn(T.back, back, 0.8, W / 2 + 280, 1180, this.t + 0.6, true); };
     const up = () => { killBtns(); R.floor++; setFloorLook(); SFX.whoosh(); msg.text = '¡ELIGE UNA CAJA!'; msg.style.fill = '#FFFFFF';
