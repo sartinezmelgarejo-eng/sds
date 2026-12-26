@@ -3026,15 +3026,32 @@ async function main() {
     btn.on('pointerdown', () => { if (!last || last.out) return; SFX.click(); btn.scale.set(0.92); last.give = 1; });
     C.addChild(btn);
     const arrow = new Graphics().poly([-34, -40, 34, -40, 34, 0, 60, 0, 0, 56, -60, 0, -34, 0]).fill(0xFFE27A).stroke({color: 0x1F2240, width: 7}); C.addChild(arrow);
-    last = {C, top, btn, ring, arrow, t: 0, out: 0, give: 0};
+    // los gatos ya lanzados se asoman por la orilla izquierda, preocupados: miran la carta, parpadean y sudan la gota gorda
+    const peek = [...new Set(shotCats)].slice(-3).map((n, i) => { const T = catT[n].calm, g = new Container(), sp = new Sprite(T.tex); sp.anchor.set(T.ax, T.ay); sp.scale.set(165 / T.tex.width);
+      const drop = new Graphics().moveTo(0, -16).bezierCurveTo(9, -4, 12, 4, 0, 12).bezierCurveTo(-12, 4, -9, -4, 0, -16).fill(0x9FE3FF).stroke({color: 0x1F2240, width: 4}); drop.position.set(58, -52); drop.alpha = 0;
+      g.addChild(sp, drop); C.addChildAt(g, 0); g.x = -200; return {g, sp, drop, n, i, blinkAt: 1.2 + i * 0.7 + Math.random(), bl: 0, dt0: 0.8 + i * 0.9}; });
+    last = {C, top, btn, ring, arrow, peek, t: 0, out: 0, give: 0};
     // los ratones se ponen nerviosos: uno pregunta (ya no se ríen hasta saber qué pasa)
     const alive = dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz); if (alive.length) { const o = alive[Math.floor(Math.random() * alive.length)]; setTimeout(() => { if (state === 'last' && !o.dead) say(o, ['¿Y AHORA\nQUÉ?', '¿YA SE\nACABARON?', '¡¿UN\nHECHIZO?!'][lastN % 3], 1.8, 0.9); }, 900); }
   }
   function lastHide(cast) { if (!last) return; last.out = last.out || 0.001; if (cast) last.cast = 1; }
+  // gatos que se asoman (ÚLTIMA OPORTUNIDAD): entran deslizándose uno tras otro, inclinados; al lanzar el hechizo brincan de gusto, al rendirse se hunden
+  function updatePeek(L, dt) {
+    const sh = app.screen.height / hud.scale.y, t = L.t, n = L.peek.length;
+    for (const P of L.peek) { const u = Math.min(1, Math.max(0, (t - 0.45 - P.i * 0.18) / 0.45)), k = u > 0 ? backOutE(u, 2) : 0;
+      const o = L.out ? Math.min(1, L.out / 0.3) : 0, y0 = sh * 0.6 - (n - 1 - P.i) * 128;
+      P.g.x = -150 + k * 175 + (L.cast ? 0 : -o * 120); P.g.y = y0 + Math.sin(t * 1.8 + P.i) * 5 - (L.cast ? Math.sin(o * Math.PI) * 60 : -o * 30);
+      P.g.rotation = 0.2 + Math.sin(t * 1.3 + P.i * 2) * 0.05 + (L.cast ? -o * 0.3 : o * 0.2);
+      // parpadeo
+      if (t > P.blinkAt) { P.bl = 0.12; P.blinkAt = t + 2 + Math.random() * 1.5; } if (P.bl > 0) { P.bl -= dt; if (P.bl <= 0) P.sp.texture = catT[P.n].calm.tex; else P.sp.texture = catT[P.n].blink.tex; }
+      // gota de sudor que resbala y se va (cada ~2.2 s)
+      const dp = (t - P.dt0) % 2.2; if (t > P.dt0 && dp < 1) { P.drop.alpha = dp < 0.15 ? dp / 0.15 : dp > 0.75 ? (1 - dp) / 0.25 : 1; P.drop.y = -52 + dp * 40; P.drop.scale.set(0.8 + dp * 0.3); } else P.drop.alpha = 0; }
+  }
   function updateLast(dt) {
     const L = last; if (!L) return;
     if (L.C.destroyed) { last = null; return; }
     L.t += dt; const t = L.t;
+    if (L.peek) updatePeek(L, dt);
     if (L.out) { L.out += dt; const u = Math.min(1, L.out / 0.3); L.C.alpha = 1 - u; L.top.scale.set(1 + 0.1 * u); if (u >= 1) { L.C.destroy({children: true}); last = null; } return; }
     const sh = app.screen.height / hud.scale.y, a = Math.max(0, backOutE(Math.min(1, t / 0.5), 2.2));
     L.top.scale.set(a); L.top.y = sh * 0.2 - (1 - Math.min(1, t / 0.35)) * 120; L.top.rotation = Math.sin(t * 2.2) * 0.015;
