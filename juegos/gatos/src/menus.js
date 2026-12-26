@@ -283,6 +283,7 @@ export class Menus {
       ART.cardboard(k, x - b * 1.05, y + b * 0.05, b, b * 0.9, {seed: 2, label: false}); ART.cardboard(k, x + b * 0.05, y + b * 0.05, b, b * 0.9, {seed: 5, label: false});
       ART.cardboard(k, x - b * 0.5, y - b * 0.88, b, b * 0.9, {seed: 7, label: false}); ART.strokedText(k, '?', x, y - b * 0.4, h * 0.3, '#FFE27A'); });
     const b = this.btn(this.T.towerBtn, () => { SFX.whoosh(); this.showTower(this.screen); }, 0.62, x, y, d, !this.towerUsed());
+    if (!this.towerUsed()) this.newDot(b);
     return b;
   }
   showTower(from = this.towerFrom || 'select') {
@@ -395,12 +396,16 @@ export class Menus {
   // Una vez al día: 10 s para tocar a la Rata Jefa lo más rápido posible. Cada toque la aplasta (squash, cara apretada,
   // estrellitas); a los 25/50 toques se va llenando de curitas; al final queda mareada. Premio: 1 hechizo + 1 por cada 20 toques (máx. 4).
   // decisión tomada (revisar con Samuel): solo en el título; premio en hechizos (no hay monedas en el juego).
+  // puntito rojo con "!" en la esquina del botón (AB2: hay algo gratis esperándote)
+  newDot(b) { const g = new Graphics().circle(0, 5, 34).fill(0x7A1010).circle(0, 0, 34).fill(0xE5341E).stroke({color: 0xFFFFFF, width: 7}); const t = txt('!', 50, '#FFFFFF', 0.12); t.anchor.set(0.5); t.y = 2; g.addChild(t);
+    g.position.set(78, -84); b.addChild(g); this.tw.push(() => { if (g.destroyed) return false; const u = (this.t * 1.6) % 1; g.scale.set(1 + (u < 0.2 ? Math.sin(u / 0.2 * Math.PI) * 0.22 : 0)); }); return g; }
   panicUsed() { if (this.o.towerFree) return false; try { return localStorage.getItem('gatos.panic') === this.o.dayStr?.(); } catch (e) { return false; } }
   panicBtn(x, y, d) {
     if (!this.o.bossFace || !this.o.addSpell) return;
     this.T.panicBtn = this.T.panicBtn || btnTex(150, 'yellow', () => {});
     const b = this.btn(this.T.panicBtn, () => { SFX.whoosh(); this.showPanic(); }, 0.55, x, y, d, !this.panicUsed());
     const f = new Sprite(this.o.bossFace('laugh')); f.anchor.set(0.5); f.scale.set(0.62); f.y = -6; b.addChild(f);
+    if (!this.panicUsed()) this.newDot(b);
     return b;
   }
   showPanic() {
