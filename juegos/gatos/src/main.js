@@ -578,7 +578,9 @@ async function main() {
   }
   // ---------- estrellas del HUD (AB2): bajo los puntos, se encienden en orden al cruzar los umbrales del nivel ----------
   // encendidas = (puntos ≥ 2★) + (puntos ≥ 3★) + (ganó) → la 1ª se prende con el primer umbral o al caer el último ratón
-  const SR = 30, starOffT = canvasTex(80, 80, k => ART.star(k, 40, 42, SR, false), 2), starOnT = canvasTex(80, 80, k => ART.star(k, 40, 42, SR, true), 2);
+  const SR = 30, starOffT = canvasTex(80, 80, k => { ART.star(k, 40, 42, SR, false);   // vacía: hueco azul con filo claro → también se lee en La Guarida y en el apagón
+    const P = r0 => { k.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? r0 * 0.48 : r0; k.lineTo(40 + Math.cos(a) * r, 42 + Math.sin(a) * r); } k.closePath(); }; k.lineJoin = 'round';
+    P(SR); k.lineWidth = 9; k.strokeStyle = 'rgba(190,200,255,0.6)'; k.stroke(); k.lineWidth = 5; k.strokeStyle = '#1F2240'; k.stroke(); P(SR - 1); k.fillStyle = '#4A5296'; k.fill(); }, 2), starOnT = canvasTex(80, 80, k => ART.star(k, 40, 42, SR, true), 2);
   const sparkT = canvasTex(32, 32, k => { k.fillStyle = '#FFF6C0'; k.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 4 : 15; k.lineTo(16 + Math.cos(a) * r, 16 + Math.sin(a) * r); } k.fill(); });
   const hudStars = new Container(); hud.addChild(hudStars);
   const hStar = [0, 1, 2].map(i => { const off = new Sprite(starOffT), on = new Sprite(starOnT); for (const o of [off, on]) { o.anchor.set(0.5, 0.525); o.scale.set(0.5); o.x = (i - 2) * 66 - 30; hudStars.addChild(o); }
@@ -1229,6 +1231,9 @@ async function main() {
   // ---------- CAJA DE CUETES (= TNT de AB2) ----------
   // al romperse: explosión que daña y empuja alrededor (puede encadenar otras cajas) + cohetes que salen volando y truenan en el aire
   const booms = [], rockets = []; let warnedTnt = false, warnedPort = false, warnedFl = false, warnedWind = false, lateT = 0, turnKills = 0;
+  // plática de los ratones al empezar el nivel
+  const TALK = {tnt: ['¡NO TOQUEN\nLOS CUETES!', '¡CUIDADO CON\nLOS CUETES!', '¡ESO NO ES\nUNA VELA!', '¡NI UN\nCERILLO!'], all: ['¡EL ATÚN ES\nNUESTRO!', '¿QUIÉN TRAJO\nA LOS GATOS?', '¡AY, NO…\nOTRA VEZ!', '¡YO NI LE VOY\nAL ATÚN!'],
+    1: ['¡AQUÍ SE COME\nRICO!', '¿Y EL QUESO?', '¡ME TOCAN\nLOS TRASTES!'], 2: ['¡QUÉ BONITO\nDÍA!', '¡NO PISEN\nEL PASTO!', '¡ACHÚ! ¡EL\nPOLEN!'], 3: ['¡DE AQUÍ NADIE\nSALE!', '¡QUÉ FRÍO HACE\nAQUÍ ABAJO!', '¿PAGARON\nLA LUZ?'], 4: ['¡QUÉ BONITO\nATARDECER!', '¡NO MIREN\nPARA ABAJO!', '¿QUIÉN DEJÓ LA\nROPA AFUERA?']};
   const FW = [0xFF4A6A, 0x4AB8FF, 0x6BE04A, 0xFFE14A, 0xD06BFF, 0xFFFFFF];
   function updateBooms(dt) {
     for (let i = booms.length - 1; i >= 0; i--) { const b = booms[i]; if ((b.t -= dt) > 0) continue; booms.splice(i, 1);
@@ -3306,7 +3311,9 @@ async function main() {
     // nivel con cajas de cuetes: la primera vez que el jugador puede tirar, un ratón junto a una caja avisa (enseña la mecánica, con humor)
     if (state === 'ready' && !warnedTnt && !ui.cardOpen) { warnedTnt = true; const tn = dyn.filter(o => o.mat === 'tnt');
       const ms = tn.length && dyn.filter(o => o.mat === 'mouse' && !o.ride && !o.zz).sort((a, b) => Math.min(...tn.map(t => Math.hypot(t.body.position.x - a.body.position.x, t.body.position.y - a.body.position.y))) - Math.min(...tn.map(t => Math.hypot(t.body.position.x - b.body.position.x, t.body.position.y - b.body.position.y))));
-      if (ms && ms.length) { const o = ms[0]; o.hurt = 0.35; setTimeout(() => { if (!o.dead && dyn.includes(o)) { say(o, ['¡NO TOQUEN\nLOS CUETES!', '¡CUIDADO CON\nLOS CUETES!'][Math.floor(Math.random() * 2)], 2.2, 0.8); SFX.squeak(); } }, 400); } }
+      // las primeras 4 veces es la pista; después casi siempre platican de otra cosa (antes los 28 niveles abrían con la misma frase)
+      if (ms && ms.length) { let n = 0; try { n = +localStorage.getItem('gatos.tntWarn') || 0; localStorage.setItem('gatos.tntWarn', n + 1); } catch (e) {} const hint = n < 4 || Math.random() < 0.3, o = hint ? ms[0] : ms[Math.floor(Math.random() * ms.length)], W = hint ? (n < 4 ? TALK.tnt.slice(0, 2) : TALK.tnt) : TALK[level.world || 1].concat(TALK.all);
+        o.hurt = 0.35; setTimeout(() => { if (!o.dead && dyn.includes(o)) { say(o, W[Math.floor(Math.random() * W.length)], 2.2, 0.8); SFX.squeak(); } }, 400); } }
     // nivel con PORTALES: la primera vez, ya que el jugador se tomó un momento, el ratón más cercano a un aro presume que "eso no se toca" (pista con humor)
     // nivel con FLOR TRAGONA: un ratón avisa (y la flor se relame: aprieta los cachetes)
     if (state === 'ready' && !warnedFl && flowers.length && readyIdle > 2.2) { warnedFl = true;
@@ -5060,12 +5067,15 @@ async function main() {
     goldRun = null; dropGold(); if (daily || isBoss() || R.gold === false) return;
     const h = dayHash("oro" + levelId), G = GRAVITY * 1e6, V = V_MAX * 0.95;   // con ~95 % del estirón: secreto difícil pero no imposible
     let x = R.gold?.x, hg = R.gold?.y;
-    if (x == null) { x = Math.round(Math.min(LEVEL_W - 220, Math.max(SLING.x + 1500, fortX + (h % 420) - 210)));
+    if (x == null) { const x0 = Math.round(Math.min(LEVEL_W - 220, Math.max(SLING.x + 1500, fortX + (h % 420) - 210)));
+     // se prueba el lugar del sorteo y, si ahí hay globos de helio o un ratón/bloque colgado (los taparía), se recorre a un lado
+     for (const o of [0, -300, 300, -460, 460, -620]) { x = Math.min(LEVEL_W - 220, Math.max(SLING.x + 1300, x0 + o));
       const dx = x - SLING.x, reach = SLING.h * 0.85 + V * V / (2 * G) - G * dx * dx / (2 * V * V);   // lo más alto que pasa un tiro a esa distancia
       let tall = 0; for (const b of R.blocks) if (Math.abs(b.x - x) < b.w / 2 + 160) tall = Math.max(tall, b.y ?? b.h);
       for (const m of R.mice || []) if (Math.abs(m.x - x) < 200) tall = Math.max(tall, (m.y ?? 0) + (m.r || 50));
-      hg = Math.round(Math.min(reach - 90, Math.max(tall + 280, reach * 0.8))); }
-    const c = new Container(), glow = new Sprite(goldTex), can = new Sprite(goldCanTex); glow.anchor.set(0.5); can.anchor.set(0.5); glow.scale.set(1.5); can.scale.set(1.3); glow.blendMode = 'add'; c.addChild(glow, can);
+      hg = Math.round(Math.min(reach - 90, Math.max(tall + 280, reach * 0.8)));
+      if (!ropes.some(r => { if (!r.bal || r.cut) return false; const q = balPos(r); return Math.abs(q.x - x) < BAL_R + 130 && Math.abs(q.y - (GROUND - hg)) < BAL_R + 190; }) && !dyn.some(d => Math.abs(d.body.position.x - x) < d.w / 2 + 110 && Math.abs(d.body.position.y - (GROUND - hg)) < d.h / 2 + 150)) break; } }
+    const c = new Container(), glow = new Sprite(goldTex), can = new Sprite(goldCanTex); glow.anchor.set(0.5); can.anchor.set(0.5); glow.scale.set(1.4); can.scale.set(1.05); glow.blendMode = 'add'; c.addChild(glow, can);
     const gl = [0, 1, 2].map(i => { const s = new Sprite(glintTex); s.anchor.set(0.5); s.blendMode = 'add'; c.addChild(s); return s; });
     c.position.set(x, GROUND - hg); actors.addChild(c);
     gold = {c, glow, can, gl, x, y: GROUND - hg, t: (h % 100) / 10, got: !!goldGot[levelId], take: null};
@@ -5078,7 +5088,7 @@ async function main() {
       c.scale.set(k); c.rotation += dt * 9; c.y -= dt * 260; c.alpha = Math.min(1, 1.6 - u);
       if (G.lbl) { const q = Math.min(1, u / 0.25); G.lbl.scale.set(backOutE(q) * 1.1); G.lbl.y = G.ly - 60 * u; G.lbl.alpha = u > 1.6 ? Math.max(0, 1 - (u - 1.6) / 0.5) : 1; }
       if (u > 2.2) { if (G.lbl) G.lbl.destroy(); dropGold(); } return; }
-    c.y = G.y + Math.sin(t * 2.1) * 16; c.rotation = Math.sin(t * 1.3) * 0.12; G.glow.alpha = 0.7 + 0.3 * Math.sin(t * 4); G.glow.scale.set(1.8 + 0.15 * Math.sin(t * 4));
+    c.y = G.y + Math.sin(t * 2.1) * 16; c.rotation = Math.sin(t * 1.3) * 0.12; G.glow.alpha = 0.7 + 0.3 * Math.sin(t * 4); G.glow.scale.set(1.4 + 0.12 * Math.sin(t * 4));
     G.gl.forEach((s, i) => { const u = ((t * 0.8 + i / 3) % 1); s.position.set(Math.cos(i * 2.1) * 42, Math.sin(i * 2.1) * 30 - 6); s.alpha = Math.sin(u * Math.PI) * (u < 1 ? 1 : 0); s.scale.set(0.3 + 0.7 * Math.sin(u * Math.PI)); s.rotation = t * 2; });
     goldTing(G, dt);
     const f = flying; goldEye = null; if (!f || f.fade || state !== 'flying') return;

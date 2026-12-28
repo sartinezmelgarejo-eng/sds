@@ -208,8 +208,8 @@ export class UI {
     const C = this.roomDots; C.removeChildren().forEach(c => c.destroy()); C.visible = n > 1; if (n < 2) return;
     for (let k = 0; k < n; k++) {
       const g = new Graphics(), r = k === i ? 24 : 19;
-      if (k > 0) g.roundRect(-58, -5, 34, 10, 5).fill(k <= i ? 0xFFC93C : 0x1F2240);
-      g.circle(0, 4, r).fill(0x1F2240); g.circle(0, 0, r).fill(k < i ? 0xFFC93C : k === i ? 0xFFFFFF : 0x3A3F66).stroke({color: 0x1F2240, width: 6});
+      if (k > 0) g.roundRect(-60, -7, 38, 14, 7).fill({color: 0xBEC8FF, alpha: 0.5}).roundRect(-58, -5, 34, 10, 5).fill(k <= i ? 0xFFC93C : 0x1F2240);
+      g.circle(0, 2, r + 6).fill({color: 0xBEC8FF, alpha: 0.5}).circle(0, 4, r).fill(0x1F2240); g.circle(0, 0, r).fill(k < i ? 0xFFC93C : k === i ? 0xFFFFFF : 0x4A5296).stroke({color: 0x1F2240, width: 6});
       if (k < i) g.moveTo(-9, 0).lineTo(-2, 8).lineTo(10, -8).stroke({color: 0x1F2240, width: 6, cap: 'round', join: 'round'});
       g.x = k * 72; C.addChild(g); g.cur = k === i;
     }
