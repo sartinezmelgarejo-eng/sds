@@ -4,7 +4,7 @@ import ART from './art.js';
 import {LEVEL_W, GROUND, BOUNDS, X0, GRAVITY, STEP_MS, V_UNIT, CAT_R, SLING, CATS, LEVELS, WORLDS, BOSS_LVS} from './config.js';
 import {buildBackground} from './background.js';
 import {createWind, createBlimp, blimpArt} from './azotea.js';
-import {createLaundry} from './ropa.js';
+import {createLaundry, shirtTex} from './ropa.js';
 import {Camera} from './camera.js';
 import {Slingshot, V_MAX, MAX_PULL} from './sling.js';
 import {FX} from './fx.js';
@@ -1207,7 +1207,7 @@ async function main() {
   }
   const byBody = b => dyn.find(o => o.body === b);
   // LA AZOTEA (azotea.js): viento de turbinas/aire lavado y la Jefa en globo
-  const azD = {engine, actors, get roomSp() { return roomSp; }, shelves, dyn, front, fx, SFX, cam, say: (...a) => say(...a), flying: () => flying, state: () => state, quiet: () => menus.blocking || ui.open, aimed: () => stgOn, destroy: d => { if (!d.dead) destroyDyn(d); }, wind: () => wind, score: (v, x, y) => addScore(v, x, y)};
+  const azD = {engine, actors, get roomSp() { return roomSp; }, shelves, dyn, front, fx, SFX, cam, say: (...a) => say(...a), flying: () => flying, state: () => state, quiet: () => menus.blocking || ui.open, aimed: () => stgOn, destroy: d => { if (!d.dead) destroyDyn(d); }, wind: () => wind, score: (v, x, y) => addScore(v, x, y), mouseTex, quest: k => questProg(k)};
   let wind, blimp, ropa;
   // algo se sigue moviendo (o hay un cohete con la mecha prendida): el turno no termina
   // (el jefe que patrulla y su pasajera nunca se quedan quietos: no cuentan, si no cada turno esperaba los 10 s completos)
@@ -2129,15 +2129,16 @@ async function main() {
   // decisión tomada (revisar con Samuel): 3 misiones nuevas cada día (elegidas por la fecha), de fácil a difícil; cada una se COBRA
   // en su panel (mechones o hechizos) y al cobrar las 3 se abre la caja de bono (zarpazo + mechones). Cuentan en cualquier nivel y en el reto.
   const QUEST_KEY = 'gatos.quests', QCATS = {mako: 'MAKO', omi: 'OMI', miu: 'MIU'};
-  const QUEST_POOL = {mice: [12, 18, 25], jar: [8, 12, 16], box: [12, 18, 25], can: [5, 8, 12], win: [2, 3, 4], star3: [1, 1, 2], cat: [4, 6, 8], power: [4, 6, 8], spell: [1, 1, 2], multi: [1, 2, 3], tnt: [2, 4, 6], strike: [1, 1, 2], wake: [2, 3, 5], daily: [1, 1, 1], gold: [1, 1, 1]};
+  const QUEST_POOL = {mice: [12, 18, 25], jar: [8, 12, 16], box: [12, 18, 25], can: [5, 8, 12], win: [2, 3, 4], star3: [1, 1, 2], cat: [4, 6, 8], power: [4, 6, 8], spell: [1, 1, 2], multi: [1, 2, 3], tnt: [2, 4, 6], strike: [1, 1, 2], wake: [2, 3, 5], daily: [1, 1, 1], gold: [1, 1, 1], ropa: [3, 4, 6]};
   const QUEST_RW = [{fur: 4}, {yarn: 1}, {chi: 1}, {bal: 1}, {ice: 1}];
   const questTxt = o => ({mice: `TUMBA ${o.n} RATONES`, jar: `ROMPE ${o.n} FRASCOS`, box: `ROMPE ${o.n} CAJAS DE CARTÓN`, can: `TRUENA ${o.n} LATAS`, win: `GANA ${o.n} NIVELES`,
     star3: o.n > 1 ? `GANA ${o.n} NIVELES CON 3 ESTRELLAS` : 'GANA UN NIVEL CON 3 ESTRELLAS', cat: `LANZA A ${QCATS[o.cat]} ${o.n} VECES`, power: `USA ${o.n} PODERES EN EL AIRE`, spell: o.n > 1 ? `USA ${o.n} HECHIZOS` : 'USA UN HECHIZO', multi: o.n > 1 ? `TUMBA 2 RATONES DE UN TIRO (${o.n} VECES)` : 'TUMBA 2 RATONES DE UN SOLO TIRO',
-    tnt: `TRUENA ${o.n} CAJAS DE CUETES`, strike: o.n > 1 ? `HAZ ¡CHUZA! ${o.n} VECES` : 'HAZ UNA ¡CHUZA! (SALA CON 1 GATO)', wake: `DESPIERTA A ${o.n} RATONES DORMIDOS`, daily: 'GANA EL RETO DEL DÍA', gold: 'ATRAPA UNA LATA DORADA'})[o.k];
+    tnt: `TRUENA ${o.n} CAJAS DE CUETES`, strike: o.n > 1 ? `HAZ ¡CHUZA! ${o.n} VECES` : 'HAZ UNA ¡CHUZA! (SALA CON 1 GATO)', wake: `DESPIERTA A ${o.n} RATONES DORMIDOS`, daily: 'GANA EL RETO DEL DÍA', gold: 'ATRAPA UNA LATA DORADA', ropa: `DESTIENDE ${o.n} PRENDAS EN LA AZOTEA`})[o.k];
+  const roofOpen = () => { try { return !!localStorage.getItem('gatos.best.3-6'); } catch (e) { return false; } };   // la ropa solo existe en el mundo 4
   let questS = null;
   function genQuests(date) {
     const h = dayHash('misiones' + date), dI = dailyInfo(), wonN = LEVELS.filter(id => { try { return !!localStorage.getItem('gatos.best.' + id); } catch (e) { return false; } }).length,
-      ks = Object.keys(QUEST_POOL).filter(k => k === 'spell' ? yarnInv + balInv + chiInv + iceInv + pawInv > 0 : k === 'daily' ? !dI.done : k === 'wake' || k === 'tnt' || k === 'gold' ? wonN >= 2 : true), q = [];
+      ks = Object.keys(QUEST_POOL).filter(k => k === 'spell' ? yarnInv + balInv + chiInv + iceInv + pawInv > 0 : k === 'daily' ? !dI.done : k === 'ropa' ? roofOpen() : k === 'wake' || k === 'tnt' || k === 'gold' ? wonN >= 2 : true), q = [];
     for (let i = 0, r = h; q.length < 3 && i < 40; i++, r = Math.imul(r ^ (r >>> 13), 0x5bd1e995) >>> 0) { const k = ks[r % ks.length]; if (!q.some(o => o.k === k)) q.push({k}); }
     q.forEach((o, i) => { o.n = QUEST_POOL[o.k][i]; o.p = 0; o.claimed = false; if (o.k === 'cat') o.cat = ['omi', 'mako', 'miu'][(h >>> 5) % 3];
       o.rw = i === 0 ? {fur: 4} : {...QUEST_RW[1 + ((h >>> (8 + i * 3)) % 4)]}; if (i === 2) o.rw[Object.keys(o.rw)[0]] = 2; });
@@ -2154,7 +2155,7 @@ async function main() {
   const QUEST_BONUS = {paw: 1, fur: 8};
   // ---------- MISIONES DE LA SEMANA (decisión tomada, revisar con Samuel) ----------
   // 3 misiones largas que se juntan de lunes a domingo; al cobrar las 3 se abre el COFRE (premio grande: 2 de cada hechizo + 25 mechones).
-  const WEEK_KEY = 'gatos.week', WEEK_POOL = {mice: [50, 80, 120], jar: [30, 50, 70], box: [40, 60, 90], can: [20, 35, 50], win: [6, 10, 14], star3: [3, 5, 7], power: [15, 25, 40], multi: [4, 7, 10], tnt: [8, 14, 20], strike: [2, 4, 6], wake: [8, 14, 20], daily: [3, 4, 5], gold: [2, 3, 4]};
+  const WEEK_KEY = 'gatos.week', WEEK_POOL = {mice: [50, 80, 120], jar: [30, 50, 70], box: [40, 60, 90], can: [20, 35, 50], win: [6, 10, 14], star3: [3, 5, 7], power: [15, 25, 40], multi: [4, 7, 10], tnt: [8, 14, 20], strike: [2, 4, 6], wake: [8, 14, 20], daily: [3, 4, 5], gold: [2, 3, 4], ropa: [8, 12, 18]};
   const WEEK_RW = [{fur: 10}, {yarn: 2, bal: 1}, {chi: 2, ice: 1}, {paw: 1, fur: 6}], WEEK_BONUS = {yarn: 2, bal: 2, chi: 2, ice: 2, paw: 2, fur: 25};
   const weekTxt = o => o.k === 'daily' ? `GANA ${o.n} RETOS DEL DÍA` : o.k === 'gold' ? `ATRAPA ${o.n} LATAS DORADAS` : o.k === 'star3' ? `GANA ${o.n} NIVELES CON 3 ESTRELLAS` : o.k === 'spell' ? `USA ${o.n} HECHIZOS` : questTxt(o);
   const weekStr = () => { const [y, m, d] = dayStr().split('-').map(Number), D = new Date(y, m - 1, d); D.setDate(D.getDate() - (D.getDay() + 6) % 7);   // lunes de esta semana
@@ -2163,7 +2164,7 @@ async function main() {
     if (q) { const [a, b, c] = q.split('-').map(Number), T = new Date(a, b - 1, c, now.getHours(), now.getMinutes(), now.getSeconds()); return Math.max(0, (end - T) / 1000); } return Math.max(0, (end - now) / 1000); };
   let weekS = null;
   function genWeek(wk) { const h = dayHash('semana' + wk), wonN = LEVELS.filter(id => { try { return !!localStorage.getItem('gatos.best.' + id); } catch (e) { return false; } }).length,
-      ks = Object.keys(WEEK_POOL).filter(k => k === 'wake' || k === 'tnt' || k === 'gold' || k === 'strike' ? wonN >= 3 : true), q = [];
+      ks = Object.keys(WEEK_POOL).filter(k => k === 'wake' || k === 'tnt' || k === 'gold' || k === 'strike' ? wonN >= 3 : k === 'ropa' ? roofOpen() : true), q = [];
     for (let i = 0, r = h; q.length < 3 && i < 60; i++, r = Math.imul(r ^ (r >>> 13), 0x5bd1e995) >>> 0) { const k = ks[r % ks.length]; if (!q.some(o => o.k === k)) q.push({k}); }
     q.forEach((o, i) => { o.n = WEEK_POOL[o.k][i]; o.p = 0; o.claimed = false; o.rw = i === 0 ? {...WEEK_RW[0]} : {...WEEK_RW[1 + ((h >>> (7 + i * 4)) % 3)]}; if (i === 2) for (const k in o.rw) o.rw[k] += k === 'fur' ? 4 : 1; });
     return {week: wk, q, bonus: false}; }
@@ -5188,7 +5189,7 @@ async function main() {
     addSpell: (k, n) => { if (k === 'yarn') { yarnInv += n; saveYarn(); } else if (k === 'bal') { balInv += n; saveBal(); } else if (k === 'chi') { chiInv += n; saveChi(); } else if (k === 'ice') { iceInv += n; saveIce(); } else if (k === 'paw') { pawInv += n; savePaw(); } else if (k === 'fur') { for (const c of ['mako', 'omi', 'miu']) fur[c] = Math.min(FUR_XP[FUR_XP.length - 1], (fur[c] || 0) + n); try { localStorage.setItem(FUR_KEY, JSON.stringify(fur)); } catch (e) {} } }, furTex: tuftTex,
     // MISIONES DEL DÍA: lista + cobrar + íconos de cada tipo
     goldCan: goldCanTex, hasGold: id => !!goldGot[id], goldable: id => goldable(id), goldCount: () => Object.keys(goldGot).length, goldIn: p => WORLDS[p].levels.filter(id => goldGot[id]).length, goldOf: p => WORLDS[p].levels.filter(goldable).length,
-    onQuestsBack: () => { ui.overlay.visible = true; ui.qRefresh(questInfo().ready + weekInfo().ready, (wk, i) => !!(wk ? weekQ() : quests()).q[i]?.claimed); }, getQuests: questInfo, claimQuest, getWeek: weekInfo, claimWeek, questIcons: {gold: goldCanTex, mice: mouseTex('small', 66, 'scared'), tnt: blockTex('tnt', 84, 66, 5, 0, true), wake: mouseTex('small', 66, 'sleep'), jar: blockTex('jar', 70, 110, 3, 0, true), box: blockTex('box', 100, 90, 4, 0, true), can: blockTex('can', 90, 90, 2, 0, true), spell: yarnTex[5]},
+    onQuestsBack: () => { ui.overlay.visible = true; ui.qRefresh(questInfo().ready + weekInfo().ready, (wk, i) => !!(wk ? weekQ() : quests()).q[i]?.claimed); }, getQuests: questInfo, claimQuest, getWeek: weekInfo, claimWeek, questIcons: {get ropa() { return shirtTex(); }, gold: goldCanTex, mice: mouseTex('small', 66, 'scared'), tnt: blockTex('tnt', 84, 66, 5, 0, true), wake: mouseTex('small', 66, 'sleep'), jar: blockTex('jar', 70, 110, 3, 0, true), box: blockTex('box', 100, 90, 4, 0, true), can: blockTex('can', 90, 90, 2, 0, true), spell: yarnTex[5]},
     onPlay: id => { daily = null; buildLevel(id, true); }, getDaily: dailyInfo, onDaily: startDaily,
     onPage: p => { if ((level.world || 1) !== p + 1) buildLevel(WORLDS[p].levels[0], false); },
     getHat: n => hats[n] || 'none', onHat: (n, h) => { setHat(n, h); hatDirty = true; }, allHats: QS0.has('allhats'),

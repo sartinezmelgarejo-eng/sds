@@ -2,6 +2,8 @@
 // Mecate entre dos postes con prendas en primer plano. El viento de las turbinas las levanta; el gato que las cruza (o una
 // explosión) truena las pinzas y la prenda sale volando. Una sábana que le cae encima a un ratón lo deja de FANTASMA: camina a ciegas.
 //   nivel: "ropa": [{"x0", "x1", "y0", "y1", "s": panza, "items": [0..4]}]  (y = altura del mecate sobre el piso; items = índice en clothesTex)
+//   "spy": i → detrás de la prenda i se esconde un ratón ESPÍA colgado del mecate (no cuenta para ganar): se asoma, se agacha cuando pasa el gato
+//   y si le quitan la prenda se queda colgando en evidencia hasta que se le resbalan las manitas (+3,000).
 import {Container, Graphics, Sprite, Texture} from '../vendor/pixi.min.mjs';
 import ART from './art.js';
 import {clothesTex} from './roof.js';
@@ -9,12 +11,13 @@ import {GROUND, CAT_R} from './config.js';
 const {Body, Sleeping} = Matter;
 const {lin, TAU} = ART;
 const cv = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return Texture.from(c); };
-const INK = 0x40264E, SC = 0.82, GHOST_T = 4.6;
+const INK = 0x40264E, SC = 0.82, GHOST_T = 4.6, SPY_S = 0.76;
 
 let T = null;
 function texs() {
   if (T) return T; T = {cl: clothesTex()};
   T.pin = cv(16, 34, k => { k.fillStyle = '#F2C27A'; k.strokeStyle = '#5A3418'; k.lineWidth = 3; ART.rr(k, 2, 2, 12, 30, 4); k.fill(); k.stroke(); k.fillStyle = '#8C93A4'; k.fillRect(2, 12, 12, 5); });
+  T.paw = cv(34, 38, k => { k.lineWidth = 5; k.strokeStyle = '#2B2F45'; k.fillStyle = '#B4BBC8'; ART.rr(k, 4, 4, 26, 29, 12); k.fill(); k.stroke(); k.lineWidth = 3; k.lineCap = 'round'; for (const x of [13, 21]) { k.beginPath(); k.moveTo(x, 20); k.lineTo(x, 29); k.stroke(); } });
   // sábana sobre un ratón: domo con dos orejotas que se marcan, pliegues, orilla ondulada y sombra de ojitos
   T.ghost = cv(260, 250, k => { const P = () => { k.beginPath(); k.moveTo(24, 216); k.bezierCurveTo(26, 168, 30, 130, 42, 104); k.bezierCurveTo(8, 84, 14, 26, 58, 22); k.bezierCurveTo(88, 20, 98, 38, 102, 54); k.quadraticCurveTo(130, 44, 158, 54); k.bezierCurveTo(162, 38, 172, 20, 202, 22); k.bezierCurveTo(246, 26, 252, 84, 218, 104); k.bezierCurveTo(230, 130, 234, 168, 236, 216);
       for (let i = 0; i < 5; i++) { const x = 236 - i * 42.4; k.quadraticCurveTo(x - 10.6, 246, x - 21.2, 226); k.quadraticCurveTo(x - 32, 206, x - 42.4, 216); } k.closePath(); };
@@ -27,8 +30,10 @@ function texs() {
   return T;
 }
 
+export const shirtTex = () => texs().cl[1];
+
 export function createLaundry(D) {
-  const {actors, front, fx, SFX, dyn, shelves, say} = D, lines = [], loose = [], ghosts = [], worn = []; let time = 0, popN = 0, ghostN = 0, sockN = 0, flapT = 0;
+  const {actors, front, fx, SFX, dyn, shelves, say} = D, lines = [], loose = [], ghosts = [], worn = [], spies = []; let time = 0, spyN = 0, popN = 0, ghostN = 0, sockN = 0, flapT = 0;
   const conts = [], own = c => (conts.push(c), c);
   const at = (L, u) => ({x: L.x0 + (L.x1 - L.x0) * u, y: GROUND - (L.y0 + (L.y1 - L.y0) * u) + (L.s + L.b) * 4 * u * (1 - u)});
   function make(defs) {
@@ -39,16 +44,52 @@ export function createLaundry(D) {
         .poly([x - 40, GROUND - 58, x + 40, GROUND - 58, x + 32, GROUND, x - 32, GROUND]).fill(0xD8405E).stroke({color: INK, width: 5}).rect(x - 33, GROUND - 38, 66, 9).fill({color: 0xFFFFFF, alpha: 0.75}).ellipse(x, GROUND - 58, 40, 9).fill(0xA8A2B0).stroke({color: INK, width: 4}); c.addChild(p); }
       c.addChild(L.g); const t = texs(), W = d.items.map(i => t.cl[i].width * SC), gap = (Math.abs(L.x1 - L.x0) - W.reduce((a, b) => a + b, 0)) / (d.items.length + 1); let x = L.x0;
       d.items.forEach((k, i) => { x += gap; const tx = t.cl[k], o = {L, k, w: W[i], h: tx.height * SC, u: (x + W[i] / 2 - L.x0) / (L.x1 - L.x0), a: 0, v: 0, fl: 0, ph: i * 1.3, c: new Container()}; x += W[i];
-        const s = new Sprite(tx); s.anchor.set(0.5, 0.02); s.scale.set(SC); o.s = s; o.c.addChild(s); for (const q of [-1, 1]) { const p = new Sprite(t.pin); p.anchor.set(0.5, 0.3); p.position.set(q * o.w * (k === 0 ? 0.42 : 0.24), 0); p.rotation = q * 0.08; o.c.addChild(p); } c.addChild(o.c); L.items.push(o); });
+        const s = new Sprite(tx); s.anchor.set(0.5, 0.02); s.scale.set(SC); o.s = s; o.c.addChild(s); for (const q of [-1, 1]) { const p = new Sprite(t.pin); p.anchor.set(0.5, 0.3); p.position.set(q * o.w * (k === 0 ? 0.42 : 0.24), 0); p.rotation = q * 0.08; o.c.addChild(p); } c.addChild(o.c); L.items.push(o); if (i === d.spy) makeSpy(o); });
     }
+  }
+  // ---- RATÓN ESPÍA: cuelga del mecate detrás de una prenda (solo se le ven las manitas) ----
+  function makeSpy(o) {
+    const c = o.L.c, arms = new Graphics(), s = new Sprite(D.mouseTex('small', 66, 'normal')), paws = [-1, 1].map(() => { const p = new Sprite(texs().paw); p.anchor.set(0.5, 0.45); p.scale.set(0.9); return p; });
+    s.anchor.set(0.5); s.scale.set(SPY_S); c.addChildAt(arms, c.getChildIndex(o.c)); c.addChildAt(s, c.getChildIndex(o.c)); c.addChild(...paws);
+    spies.push({o, L: o.L, u: o.u, s, arms, paws, up: 0, want: 0, next: 1.6 + Math.random() * 1.6, m: 'hide', t: 0, sw: 0, sv: 0, ex: '', n: 0, x: 0, y: 0, slip: [0, 0], d: {body: {position: {x: 0, y: 0}}, w: 90, h: 90, mat: 'spy'}});
+  }
+  const face = (S, e) => { if (S.ex !== e) { S.ex = e; S.s.texture = D.mouseTex('small', 66, e); } };
+  function caught(S, vx) {   // le quitaron la prenda: queda colgando a la vista de todos
+    S.m = 'hang'; S.t = 0; S.o = null; S.dy = S.dv = 0; S.sv = Math.sign(vx || 1) * 5; spyN++; face(S, 'scared'); SFX.squeak(); D.say(S.d, ['¡AY, NANITA!', '¡ESTABA\nOCUPADO!', '¡YO SOLO\nLAVABA!'][spyN % 3], 1.5, 0.85);
+  }
+  function animSpy(S, h, f, live) {
+    const {L} = S, P = at(L, S.u), F = S.o ? S.o.fl : D.wind().flow(P.x, P.y + 80).F; S.t += h; let x = P.x, y;
+    if (S.m === 'hide') {
+      const fx0 = live ? f.body.position : null, near = fx0 && fx0.x < P.x + 200 && Math.hypot(fx0.x - P.x, fx0.y - P.y) < 900, st = D.state();
+      if (live && !S.seen) S.seen = 1; if (S.seen === 1 && (!live || f.hit || fx0.x > P.x + 700)) { S.seen = 2; S.want = 0; S.next = 0.35; S.smug = 1; } if (!f) S.seen = 0;   // el tiro pasó sin tocarlo: se asoma y se burla
+      if (st === 'lose' && !S.want) { S.want = 1; S.next = 9; face(S, 'laugh'); }
+      if (near || F > 0.35) { if (S.want && !S.duck) { S.duck = 1; S.next = 1.5; } S.want = 0; }
+      else if ((S.next -= h) < 0) { S.duck = 0; S.want = S.want ? 0 : 1; S.next = S.want ? 2 + Math.random() * 0.9 : 3 + Math.random() * 3; if (S.want) { face(S, S.smug ? 'laugh' : 'normal'); if (!D.quiet() && (S.smug || (st === 'ready' && S.n % 2 === 0))) D.say(S.d, S.smug ? '¡NI ME VIERON!' : ['¿YA SE\nFUERON?', '¡SHHH! NO\nESTOY AQUÍ', '¡YO SOY UNA\nSÁBANA!'][(S.n >> 1) % 3], 1.7, 0.8); S.smug = 0; S.n++; } }
+      if (S.want && S.ex !== 'laugh') face(S, D.aimed() ? 'scared' : S.next % 1.1 < 0.12 ? 'blink' : 'normal'); if (!S.want && F > 0.35) face(S, 'flinch');
+      S.up += ((S.want ? (D.aimed() ? 0.62 : 1) : 0) - S.up) * Math.min(1, h * (S.want ? 9 : 22));
+      S.sv += ((-S.sw + Math.sin(time * 15) * 0.35 * F) * 40 - S.sv * 4) * h; S.sw += S.sv * h; y = P.y + 74 - 84 * S.up + (S.ex === 'laugh' ? Math.abs(Math.sin(time * 14)) * -5 : 0); if (S.want && S.next < 1.3 && S.next > 0.5 && S.ex === 'normal') x += Math.sin(S.next * 8) * 9;   // voltea para los dos lados
+    } else if (S.m === 'hang') {   // patalea; a los 0.9 s se le suelta una manita y a los 1.5 s la otra
+      S.sv += ((-S.sw * 34) + Math.sin(time * 19) * 26 - S.sv * 1.6) * h; S.sw += S.sv * h; const one = S.t > 0.9; S.slip[0] = Math.min(1, S.slip[0] + (one ? h * 7 : 0)); if (one && !S.sq) { S.sq = 1; SFX.squeak(); L.v += 160; }
+      S.up += (0 - S.up) * Math.min(1, h * 6); S.dv += ((52 + S.slip[0] * 16 - S.dy) * 170 - S.dv * 9) * h; S.dy += S.dv * h; x += (one ? 20 : 0) + Math.sin(S.sw) * -52; y = P.y + 74 + S.dy - 84 * S.up;   // los bracitos se estiran con rebote
+      if (S.t > 1.55) { S.m = 'fall'; S.t = 0; S.x = x; S.y = y; S.vx = S.sv * -14; S.vy = -190; S.vr = (Math.random() < 0.5 ? -1 : 1) * 3.4; L.v -= 380; S.L.c.removeChild(S.s); front.addChildAt(own(S.s), 0); S.arms.clear(); for (const p of S.paws) p.visible = false; SFX.scream?.(); }
+    } else {
+      S.vy += 1150 * h; S.x += S.vx * h; S.y += S.vy * h; x = S.x; y = S.y; S.sw += S.vr * h; const H = shelves.find(b => x > b.bounds.min.x && x < b.bounds.max.x && y + 40 > b.bounds.min.y && y < b.bounds.min.y + 60);
+      if (y + 40 > (H ? H.bounds.min.y : GROUND)) { fx.smoke(x, y, 70, 12); fx.stars?.(x, y); SFX.poof(); D.score(3000, x, y - 170); D.quest('mice'); S.d.dead = true; S.s.destroy(); spies.splice(spies.indexOf(S), 1); return; }
+    }
+    S.s.position.set(x, y); S.s.rotation = S.sw * (S.m === 'fall' ? 1 : 0.35); S.d.body.position.x = x; S.d.body.position.y = Math.min(y, P.y - 6);
+    if (S.m === 'fall') return;
+    const a = S.arms.clear();
+    if (S.m === 'hang') for (const q of [-1, 1]) { const k = Math.sin(time * 21 + q * 1.6), fx = x + q * 24 + k * 13, fy = y + 67 - Math.max(0, k * q) * 9; a.ellipse(fx, fy, 19, 12).fill(0xF2B8C2).stroke({color: 0x2B2F45, width: 5}); }   // patitas pataleando
+    S.paws.forEach((p, i) => { const q = i ? 1 : -1, g = i ? 0 : S.slip[0], px = P.x + q * 38 * (1 - g) + g * (x - 66 - P.x), py = P.y + 1 + g * (y - P.y + 14 + Math.sin(time * 30) * 14); p.position.set(px, py); p.rotation = g * -1.6;
+      const sx = x + q * 32, sy = y + 6; a.moveTo(sx, sy).lineTo(px, py).stroke({color: 0x2B2F45, width: 17, cap: 'round'}).moveTo(sx, sy).lineTo(px, py).stroke({color: 0x9CA4B2, width: 9, cap: 'round'}); });
   }
   // se truenan las pinzas y la prenda queda suelta en el aire con parte del empujón
   function pop(o, vx, vy, f) {
-    const L = o.L; L.items.splice(L.items.indexOf(o), 1); const p = o.c.position, sn = Math.sin(o.c.rotation), cs = Math.cos(o.c.rotation), x = p.x - sn * o.h / 2, y = p.y + cs * o.h / 2; popN++;
+    const L = o.L; L.items.splice(L.items.indexOf(o), 1); D.quest('ropa'); const sp = spies.find(S => S.o === o); if (sp) caught(sp, vx); const p = o.c.position, sn = Math.sin(o.c.rotation), cs = Math.cos(o.c.rotation), x = p.x - sn * o.h / 2, y = p.y + cs * o.h / 2; popN++;
     for (const q of [-1, 1]) fx.debris(texs().pin, p.x + q * o.w * 0.3, p.y, q * 160 + vx * 0.2, -320 - Math.random() * 160, {size: 1, vr: q * 14, life: 1.2, g: 1100}); o.c.destroy({children: true});
     const s = own(new Sprite(texs().cl[o.k])); s.anchor.set(0.5); s.scale.set(SC); s.rotation = o.a; s.position.set(x, y); actors.addChildAt(s, 0); const q = {s, k: o.k, w: o.w, h: o.h, x, y, vx, vy, a: o.a, sq: 1, t: 0, ph: Math.random() * 6};
     if (f && o.k === 4 && !f.hit && !worn.length) { front.addChildAt(s, 0); worn.push({q, f, t: 0, sw: 0, sv: 6}); sockN++; } else loose.push(q);   // los calcetines se le quedan al gato en la cabeza, como orejas caídas
-    L.v += 420; SFX.cloth(1); D.score(500, x, y - 40);
+    L.v += 420; SFX.cloth(1); D.score(500, x + (sp ? 150 : 0), y - 40);
   }
   // sábana encima: el ratón no ve nada, los vecinos se asustan del "fantasma" y él da tumbos hacia la orilla
   function haunt(q, m) {
@@ -68,6 +109,7 @@ export function createLaundry(D) {
         o.v += ((aim - o.a) * (12 + 40 * F) - o.v * (1.8 + 5 * F)) * h; o.a += o.v * h; o.c.position.set(p.x, p.y); o.c.rotation = o.a; o.s.skew.x = Math.max(-0.35, Math.min(0.35, o.v * 0.05 + Math.sin(time * 21 + o.ph) * 0.16 * o.fl)); o.s.scale.y = SC * (1 - 0.13 * o.fl * (1 + Math.sin(time * 23 + o.ph * 2)));
         if (live) { const b = f.body, q = b.position, dx = q.x - p.x, dy = q.y - p.y, c = Math.cos(o.a), s = Math.sin(o.a), lx = dx * c + dy * s, ly = -dx * s + dy * c;   // el gato en el marco de la prenda
           if (Math.abs(lx) < o.w / 2 + CAT_R * 0.6 && ly > -CAT_R * 0.5 && ly < o.h + CAT_R * 0.5) pop(o, b.velocity.x * 60 * 0.62, b.velocity.y * 60 * 0.45 - 90, f); } } }
+    if (dt > 0) for (const S of [...spies]) animSpy(S, h, f, live);
     if (lines.length && (flapT -= dt) < 0) { flapT = 0.5 + Math.random() * 0.6; const m = Math.max(0, ...lines.flatMap(L => L.items.map(o => o.fl))); if (m > 0.3 && !D.quiet()) SFX.cloth(0.22 * m); }
     for (let i = loose.length - 1; i >= 0; i--) { const q = loose[i]; if (q.s.destroyed) { loose.splice(i, 1); continue; } q.t += dt; const Z = q.sc ?? SC; if (q.t > 0.5 && q.s.parent === actors) front.addChildAt(q.s, 0);   // recién soltada va detrás del gato (que no lo tape); ya lejos pasa al frente
       if (q.on) {   // ya se posó: sigue a lo que la sostiene, se queda aplastada y se desvanece
@@ -93,6 +135,6 @@ export function createLaundry(D) {
       if (dt > 0 && G.t > 0.7 + G.n * 0.62 && G.t < GHOST_T - 0.6) { G.n++; if (Math.abs(b.angularVelocity) < 0.05 && sp < 2) { for (const o of dyn) if (Math.abs(o.body.position.x - p.x) < 260) Sleeping.set(o.body, false); Body.setVelocity(b, {x: G.dir * 3.1, y: -1.7}); G.sq = 0.82; SFX.cloth(0.35); } } }
   }
   const blast = (x, y, R) => { for (const L of lines) for (const o of [...L.items]) { const p = o.c.position, dx = p.x - x, dy = p.y + o.h * 0.5 - y, d = Math.hypot(dx, dy) || 1; if (d < R * 1.25) pop(o, dx / d * 700, dy / d * 500 - 260); else o.v += -Math.sign(dx) * 5 * Math.max(0, 1 - d / 1600); } };
-  function clear() { lines.length = loose.length = ghosts.length = worn.length = 0; for (const c of conts.splice(0)) if (!c.destroyed) c.destroy({children: true}); }
-  return {make, anim, blast, clear, get busy() { return ghosts.length > 0 || loose.some(q => q.k === 0 && !q.on && q.t < 4); }, popAt: (i, vx, vy) => { const o = lines.flatMap(L => L.items)[i]; if (o) pop(o, vx, vy); }, get info() { return {n: lines.reduce((a, L) => a + L.items.length, 0), pop: popN, ghost: ghostN, sock: sockN, worn: worn.length, on: ghosts.map(G => [dyn.indexOf(G.d), +G.t.toFixed(2), G.n]), loose: loose.map(q => [q.k, Math.round(q.x), Math.round(GROUND - q.y), !!q.on]), fl: lines.flatMap(L => L.items.map(o => +o.fl.toFixed(2)))}; }};
+  function clear() { for (const S of spies) S.d.dead = true; lines.length = loose.length = ghosts.length = worn.length = spies.length = 0; for (const c of conts.splice(0)) if (!c.destroyed) c.destroy({children: true}); }
+  return {make, anim, blast, clear, get busy() { return ghosts.length > 0 || spies.some(S => S.m !== 'hide') || loose.some(q => q.k === 0 && !q.on && q.t < 4); }, popAt: (i, vx, vy) => { const o = lines.flatMap(L => L.items)[i]; if (o) pop(o, vx, vy); }, get info() { return {n: lines.reduce((a, L) => a + L.items.length, 0), pop: popN, ghost: ghostN, spy: spyN, spies: spies.map(S => ({m: S.m, up: +S.up.toFixed(2), x: Math.round(S.d.body.position.x), y: Math.round(S.d.body.position.y), ex: S.ex})), sock: sockN, worn: worn.length, on: ghosts.map(G => [dyn.indexOf(G.d), +G.t.toFixed(2), G.n]), loose: loose.map(q => [q.k, Math.round(q.x), Math.round(GROUND - q.y), !!q.on]), fl: lines.flatMap(L => L.items.map(o => +o.fl.toFixed(2)))}; }};
 }

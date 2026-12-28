@@ -44,8 +44,9 @@ function fireLayer() {
     if ((next -= dt) <= 0) { launch(); next = Math.random() < 0.35 ? 0.5 : 5 + Math.random() * 5; }
     for (let i = shots.length - 1; i >= 0; i--) { const S = shots[i]; S.t += dt;
       if (S.t < 0.9) { const u = S.t / 0.9, e = 1 - (1 - u) * (1 - u); S.sp.position.set(S.x + Math.sin(S.t * 14) * 5, H + 60 + (S.y - H - 60) * e); S.sp.scale.set(0.9, 2.4 - u); continue; }
-      if (!S.dots) { S.sp.visible = false; S.dots = []; for (let j = 0; j < 38; j++) { const s = new Sprite(dotT); s.anchor.set(0.5); s.blendMode = 'add'; const inn = j >= 24; s.tint = inn ? S.col2 : S.col; const a = inn ? (j - 24) / 14 * TAU : j / 24 * TAU; S.g.addChild(s); S.dots.push({s, a, v: (inn ? 170 : 330) * (0.94 + Math.random() * 0.12)}); } }
-      const v = S.t - 0.9, e = 1 - Math.exp(-v * 2.6), al = Math.max(0, 1 - v / 1.7); for (const d of S.dots) { d.s.position.set(S.x + Math.cos(d.a) * d.v * e, S.y + Math.sin(d.a) * d.v * e + v * v * 55); d.s.scale.set((1.35 + (v < 0.15 ? 1.8 : 0)) * (0.5 + al * 0.8)); d.s.alpha = al * (v > 0.9 ? 0.5 + Math.random() * 0.5 : 1); }
+      if (!S.dots) { S.sp.tint = S.col; S.sp.scale.set(1); S.sp.position.set(S.x, S.y); S.dots = []; for (let j = 0; j < 38; j++) { const s = new Sprite(dotT); s.anchor.set(0.5); s.blendMode = 'add'; const inn = j >= 24; s.tint = inn ? S.col2 : S.col; const a = inn ? (j - 24) / 14 * TAU : j / 24 * TAU; S.g.addChild(s); S.dots.push({s, a, v: (inn ? 170 : 330) * (0.94 + Math.random() * 0.12)}); } }
+      const v = S.t - 0.9, e = 1 - Math.exp(-v * 2.6), al = Math.max(0, 1 - v / 1.7); for (const d of S.dots) { d.s.position.set(S.x + Math.cos(d.a) * d.v * e, S.y + Math.sin(d.a) * d.v * e + v * v * 55); const k = Math.min(1, v / 0.22), w = 1.35 * (0.5 + al * 0.8), st = 1 + 2.6 * Math.max(0, 1 - v / 0.7); d.s.rotation = d.a; d.s.scale.set(w * st * k, w * (0.55 + 0.45 * Math.min(1, v / 0.7)) * (0.3 + 0.7 * k)); d.s.alpha = al * (0.25 + 0.75 * k) * (v > 0.9 ? 0.5 + Math.random() * 0.5 : 1); }
+      const fl = Math.max(0, 1 - v / 0.45); S.sp.alpha = 0.6 * fl; S.sp.scale.set(5 + 9 * (1 - fl));   // destello suave de color (antes los 38 puntos sumados pintaban un disco blanco)
       if (al <= 0) { S.g.destroy({children: true}); shots.splice(i, 1); } }
   };
   c.jolt = k => { if (k > 0.5) next = Math.min(next, 0.4); };   // ¡otra explosión!: la feria contesta
