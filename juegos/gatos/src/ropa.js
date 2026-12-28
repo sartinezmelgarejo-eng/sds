@@ -28,7 +28,7 @@ function texs() {
 }
 
 export function createLaundry(D) {
-  const {actors, front, fx, SFX, dyn, shelves, say} = D, lines = [], loose = [], ghosts = []; let time = 0, popN = 0, ghostN = 0, flapT = 0;
+  const {actors, front, fx, SFX, dyn, shelves, say} = D, lines = [], loose = [], ghosts = [], worn = []; let time = 0, popN = 0, ghostN = 0, sockN = 0, flapT = 0;
   const conts = [], own = c => (conts.push(c), c);
   const at = (L, u) => ({x: L.x0 + (L.x1 - L.x0) * u, y: GROUND - (L.y0 + (L.y1 - L.y0) * u) + (L.s + L.b) * 4 * u * (1 - u)});
   function make(defs) {
@@ -43,10 +43,11 @@ export function createLaundry(D) {
     }
   }
   // se truenan las pinzas y la prenda queda suelta en el aire con parte del empujón
-  function pop(o, vx, vy) {
+  function pop(o, vx, vy, f) {
     const L = o.L; L.items.splice(L.items.indexOf(o), 1); const p = o.c.position, sn = Math.sin(o.c.rotation), cs = Math.cos(o.c.rotation), x = p.x - sn * o.h / 2, y = p.y + cs * o.h / 2; popN++;
     for (const q of [-1, 1]) fx.debris(texs().pin, p.x + q * o.w * 0.3, p.y, q * 160 + vx * 0.2, -320 - Math.random() * 160, {size: 1, vr: q * 14, life: 1.2, g: 1100}); o.c.destroy({children: true});
-    const s = own(new Sprite(texs().cl[o.k])); s.anchor.set(0.5); s.scale.set(SC); s.rotation = o.a; s.position.set(x, y); front.addChildAt(s, 0); loose.push({s, k: o.k, w: o.w, h: o.h, x, y, vx, vy, a: o.a, sq: 1, t: 0, ph: Math.random() * 6});
+    const s = own(new Sprite(texs().cl[o.k])); s.anchor.set(0.5); s.scale.set(SC); s.rotation = o.a; s.position.set(x, y); actors.addChildAt(s, 0); const q = {s, k: o.k, w: o.w, h: o.h, x, y, vx, vy, a: o.a, sq: 1, t: 0, ph: Math.random() * 6};
+    if (f && o.k === 4 && !f.hit && !worn.length) { front.addChildAt(s, 0); worn.push({q, f, t: 0, sw: 0, sv: 6}); sockN++; } else loose.push(q);   // los calcetines se le quedan al gato en la cabeza, como orejas caídas
     L.v += 420; SFX.cloth(1); D.score(500, x, y - 40);
   }
   // sábana encima: el ratón no ve nada, los vecinos se asustan del "fantasma" y él da tumbos hacia la orilla
@@ -59,16 +60,16 @@ export function createLaundry(D) {
   }
   function unghost(G) { ghosts.splice(ghosts.indexOf(G), 1); G.d.ghost = null; const p = G.s.position; if (!G.s.destroyed) { loose.push({s: G.s, k: -1, w: G.s.width, h: G.s.height, x: p.x, y: p.y - 10, vx: -G.dir * 160, vy: -330, a: 0, sq: 1, t: 0, ph: 0, sc: G.s.scale.x}); } SFX.cloth(0.7); }
   function anim(dt) {
-    if (!lines.length && !loose.length && !ghosts.length) return; time += dt; const h = Math.min(dt, 0.05), f = D.flying(), live = f && !f.exploded && !f.fade && !f.gulp, W = D.wind();
+    if (!lines.length && !loose.length && !ghosts.length && !worn.length) return; time += dt; const h = Math.min(dt, 0.05), f = D.flying(), live = f && !f.exploded && !f.fade && !f.gulp, W = D.wind();
     for (const L of lines) { L.v += (-L.b * 60 - L.v * 3) * h; L.b += L.v * h; const g = L.g.clear(); g.moveTo(L.x0, GROUND - L.y0); for (let i = 1; i <= 20; i++) { const p = at(L, i / 20); g.lineTo(p.x, p.y); } g.stroke({color: INK, width: 8}); g.moveTo(L.x0, GROUND - L.y0); for (let i = 1; i <= 20; i++) { const p = at(L, i / 20); g.lineTo(p.x, p.y - 1); } g.stroke({color: 0xF4E4C8, width: 4});
       for (const o of [...L.items]) { const p = at(L, o.u), w = W.flow(p.x, p.y + o.h * 0.4), F = w.F; o.fl += (F - o.fl) * Math.min(1, h * 5);
         // brisa + aire de la turbina: hacia arriba la voltea para un lado; de lado la deja casi horizontal
         const aim = Math.sin(time * 1.9 - o.ph) * 0.07 + (F > 0.02 ? (w.uy < -0.5 ? (w.l > 0 ? -1 : 1) * 2.1 * Math.min(1, F * 1.3) : -Math.sign(w.ux) * 1.35 * Math.min(1, F * 1.6)) + Math.sin(time * 17 + o.ph * 3) * 0.3 * F : 0);
         o.v += ((aim - o.a) * (12 + 40 * F) - o.v * (1.8 + 5 * F)) * h; o.a += o.v * h; o.c.position.set(p.x, p.y); o.c.rotation = o.a; o.s.skew.x = Math.max(-0.35, Math.min(0.35, o.v * 0.05 + Math.sin(time * 21 + o.ph) * 0.16 * o.fl)); o.s.scale.y = SC * (1 - 0.13 * o.fl * (1 + Math.sin(time * 23 + o.ph * 2)));
         if (live) { const b = f.body, q = b.position, dx = q.x - p.x, dy = q.y - p.y, c = Math.cos(o.a), s = Math.sin(o.a), lx = dx * c + dy * s, ly = -dx * s + dy * c;   // el gato en el marco de la prenda
-          if (Math.abs(lx) < o.w / 2 + CAT_R * 0.6 && ly > -CAT_R * 0.5 && ly < o.h + CAT_R * 0.5) pop(o, b.velocity.x * 60 * 0.62, b.velocity.y * 60 * 0.45 - 90); } } }
+          if (Math.abs(lx) < o.w / 2 + CAT_R * 0.6 && ly > -CAT_R * 0.5 && ly < o.h + CAT_R * 0.5) pop(o, b.velocity.x * 60 * 0.62, b.velocity.y * 60 * 0.45 - 90, f); } } }
     if (lines.length && (flapT -= dt) < 0) { flapT = 0.5 + Math.random() * 0.6; const m = Math.max(0, ...lines.flatMap(L => L.items.map(o => o.fl))); if (m > 0.3 && !D.quiet()) SFX.cloth(0.22 * m); }
-    for (let i = loose.length - 1; i >= 0; i--) { const q = loose[i]; if (q.s.destroyed) { loose.splice(i, 1); continue; } q.t += dt; const Z = q.sc ?? SC;
+    for (let i = loose.length - 1; i >= 0; i--) { const q = loose[i]; if (q.s.destroyed) { loose.splice(i, 1); continue; } q.t += dt; const Z = q.sc ?? SC; if (q.t > 0.5 && q.s.parent === actors) front.addChildAt(q.s, 0);   // recién soltada va detrás del gato (que no lo tape); ya lejos pasa al frente
       if (q.on) {   // ya se posó: sigue a lo que la sostiene, se queda aplastada y se desvanece
         q.sq += (0.3 - q.sq) * Math.min(1, h * 9); q.a += (Math.round(q.a / Math.PI) * Math.PI - q.a) * Math.min(1, h * 9); if (q.on !== 1) { if (q.on.d?.dead) { q.on = null; q.vx = q.vy = 0; } else { const b = q.on.b.position; q.x = b.x + q.on.dx; q.y = b.y + q.on.dy; } } q.rest = (q.rest || 0) + dt; q.s.alpha = Math.max(0, Math.min(1, (9 - q.rest) / 1.2)); if (q.rest > 9) { q.s.destroy(); loose.splice(i, 1); continue; }
       } else {
@@ -81,12 +82,17 @@ export function createLaundry(D) {
         else if (q.vy > 0 && q.t > 0.4) { const X = shelves.map(b => ({b})).concat(dyn.filter(d => !d.dead && d.mat !== 'mouse' && !d.blimp).map(d => ({b: d.body, d}))), H = X.find(({b}) => q.x > b.bounds.min.x && q.x < b.bounds.max.x && yb > b.bounds.min.y && yb < b.bounds.min.y + 34); if (H) { q.y = H.b.bounds.min.y - q.h * 0.13; q.on = {...H, dx: q.x - H.b.position.x, dy: q.y - H.b.position.y}; SFX.cloth(0.4); } }
         if (q.x < -400 || q.x > 4400) { q.s.destroy(); loose.splice(i, 1); continue; } }
       q.s.position.set(q.x, q.y); q.s.rotation = q.a; q.s.scale.set(Z * (1 + (1 - q.sq) * 0.18), Z * q.sq); }
+    for (const w of [...worn]) { const {q, f} = w, b = f.body; w.t += dt; if (q.s.destroyed) { worn.splice(worn.indexOf(w), 1); continue; }
+      if (f.hit || f.exploded || f.fade || f.inflate || f.sprite.destroyed) { worn.splice(worn.indexOf(w), 1); Object.assign(q, {x: q.s.x, y: q.s.y - 20, vx: b.velocity.x * 20, vy: -420, a: q.s.rotation, t: 0}); q.s.anchor.set(0.5); loose.push(q); SFX.cloth(0.6); continue; }
+      // cada calcetín cuelga hacia atrás con el aire y se mece
+      const r = f.sprite.rotation, c = Math.cos(r), s = Math.sin(r), ox = -CAT_R * 0.1, oy = -CAT_R * 1.02; w.sv += ((Math.sin(w.t * 16) * 0.22 - w.sw) * 160 - w.sv * 9) * h; w.sw += w.sv * h;
+      q.s.anchor.set(0.5, 0.06); q.s.position.set(b.position.x + ox * c - oy * s, b.position.y + ox * s + oy * c); q.s.rotation = r + Math.min(1.1, Math.hypot(b.velocity.x, b.velocity.y) * 0.035) + w.sw; q.s.scale.set(SC * 0.95, SC * (0.95 + 0.08 * Math.sin(w.t * 21))); }
     for (const G of [...ghosts]) { const m = G.d; G.t += dt; if (G.s.destroyed) { ghosts.splice(ghosts.indexOf(G), 1); m.ghost = null; continue; } if (m.dead || G.t > GHOST_T) { unghost(G); continue; }
       const p = m.sprite.position, b = m.body, K = m.w / 122, sp = Math.hypot(b.velocity.x, b.velocity.y); G.sq += (1 - G.sq) * Math.min(1, h * 10); const wb = Math.sin(time * 13) * 0.05 * (1 + Math.min(2, sp));
       G.s.position.set(p.x, p.y); G.s.rotation = b.angle + wb; G.s.skew.x = Math.max(-0.3, Math.min(0.3, -b.velocity.x * 0.05)) + wb * 0.6; G.s.scale.set(K * (1 + (1 - G.sq) * 0.4), K * G.sq * (1 + 0.03 * Math.sin(time * 9)));
       if (dt > 0 && G.t > 0.7 + G.n * 0.62 && G.t < GHOST_T - 0.6) { G.n++; if (Math.abs(b.angularVelocity) < 0.05 && sp < 2) { for (const o of dyn) if (Math.abs(o.body.position.x - p.x) < 260) Sleeping.set(o.body, false); Body.setVelocity(b, {x: G.dir * 3.1, y: -1.7}); G.sq = 0.82; SFX.cloth(0.35); } } }
   }
   const blast = (x, y, R) => { for (const L of lines) for (const o of [...L.items]) { const p = o.c.position, dx = p.x - x, dy = p.y + o.h * 0.5 - y, d = Math.hypot(dx, dy) || 1; if (d < R * 1.25) pop(o, dx / d * 700, dy / d * 500 - 260); else o.v += -Math.sign(dx) * 5 * Math.max(0, 1 - d / 1600); } };
-  function clear() { lines.length = loose.length = ghosts.length = 0; for (const c of conts.splice(0)) if (!c.destroyed) c.destroy({children: true}); }
-  return {make, anim, blast, clear, get busy() { return ghosts.length > 0 || loose.some(q => q.k === 0 && !q.on && q.t < 4); }, popAt: (i, vx, vy) => { const o = lines.flatMap(L => L.items)[i]; if (o) pop(o, vx, vy); }, get info() { return {n: lines.reduce((a, L) => a + L.items.length, 0), pop: popN, ghost: ghostN, on: ghosts.map(G => [dyn.indexOf(G.d), +G.t.toFixed(2), G.n]), loose: loose.map(q => [q.k, Math.round(q.x), Math.round(GROUND - q.y), !!q.on]), fl: lines.flatMap(L => L.items.map(o => +o.fl.toFixed(2)))}; }};
+  function clear() { lines.length = loose.length = ghosts.length = worn.length = 0; for (const c of conts.splice(0)) if (!c.destroyed) c.destroy({children: true}); }
+  return {make, anim, blast, clear, get busy() { return ghosts.length > 0 || loose.some(q => q.k === 0 && !q.on && q.t < 4); }, popAt: (i, vx, vy) => { const o = lines.flatMap(L => L.items)[i]; if (o) pop(o, vx, vy); }, get info() { return {n: lines.reduce((a, L) => a + L.items.length, 0), pop: popN, ghost: ghostN, sock: sockN, worn: worn.length, on: ghosts.map(G => [dyn.indexOf(G.d), +G.t.toFixed(2), G.n]), loose: loose.map(q => [q.k, Math.round(q.x), Math.round(GROUND - q.y), !!q.on]), fl: lines.flatMap(L => L.items.map(o => +o.fl.toFixed(2)))}; }};
 }
