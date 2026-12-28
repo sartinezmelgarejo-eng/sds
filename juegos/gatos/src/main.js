@@ -537,7 +537,7 @@ async function main() {
     flyCards.push({sp: card, t: 0, x0: g0.x, y0: g0.y, wx: x, s0: badgeCat.scale.x * hud.scale.x, qid: q.id}); sp.alpha = 1 - deckA;
     queue.push(q); SFX.star(2); setTimeout(() => SFX.star(1), 120);
     // si ya había perdido (sin gatos) pero el panel no ha salido, el turno sigue
-    if ((state === 'lose' || state === 'last') && !resultsShown) { lastHide(); state = 'between'; turnWait = 1.2; laughAll = 1.3; SFX.duck(0); }
+    if ((state === 'lose' || state === 'last') && !resultsShown) { lastHide(true); state = 'between'; turnWait = 1.2; laughAll = 1.3; SFX.duck(0); }
   }
   const flyCards = [];
   function updateMeter(rdt) {
@@ -3006,7 +3006,7 @@ async function main() {
       if (alive.length) { const o = alive[Math.floor(Math.random() * alive.length)];
         setTimeout(() => { if (!o.dead && dyn.includes(o)) { o.laugh = 1.4; setTimeout(grrQueue, 450); say(o, ['¡FALLASTE!', '¡JA JA!\n¡NI CERCA!', '¡ÁNDALE,\nGATITO!', '¡AQUÍ\nSEGUIMOS!', '¡BUUU!'][Math.floor(Math.random() * 5)], 1.6, 0.85); SFX.giggle(); } }, 650); } }
   }
-  function loseNow() { lastHide(); state = 'lose'; endT = 0; laughAll = 1e9; SFX.duck(4); SFX.giggle(); setTimeout(SFX.lose, 700);
+  function loseNow() { lastHide('sad'); state = 'lose'; endT = 0; laughAll = 1e9; SFX.duck(4); SFX.giggle(); setTimeout(SFX.lose, 700);
     const alive = dyn.filter(o => o.mat === 'mouse' && !o.dead); if (alive.length) say(alive[Math.floor(Math.random() * alive.length)], '¡JI JI JI!\n¡SIN ATÚN!', 3); }
   // ---------- ÚLTIMA OPORTUNIDAD (AB2: al acabarse los pájaros con cerdos vivos sale "¿sin pájaros?" con reloj; si tienes hechizos aún puedes usarlos) ----------
   // Letrero ¡SIN GATOS! que cae con rebote, flecha que rebota sobre la carta del hechizo (que late fuerte), y botón ME RINDO con anillo de
@@ -3035,7 +3035,7 @@ async function main() {
     // los ratones se ponen nerviosos: uno pregunta (ya no se ríen hasta saber qué pasa)
     const alive = dyn.filter(o => o.mat === 'mouse' && !o.dead && !o.zz); if (alive.length) { const o = alive[Math.floor(Math.random() * alive.length)]; setTimeout(() => { if (state === 'last' && !o.dead) say(o, ['¿Y AHORA\nQUÉ?', '¿YA SE\nACABARON?', '¡¿UN\nHECHIZO?!'][lastN % 3], 1.8, 0.9); }, 900); }
   }
-  function lastHide(cast) { if (!last) return; last.out = last.out || 0.001; if (cast) { last.cast = 1; peekCheer(last); } }
+  function lastHide(cast) { if (!last || last.out) return; last.out = 0.001; if (cast === 'sad') { last.sad = 1; peekSad(last); } else if (cast) { last.cast = 1; peekCheer(last); } }
   // globito de diálogo de un gato asomado (espacio del HUD, la cola apunta abajo-izquierda hacia su cara). Sale con rebote, dura `dur` s.
   function peekSay(L, P, text, dur, col = '#2B2F45') {
     if (P.bub) P.bub.c.destroy({children: true});
@@ -3048,6 +3048,9 @@ async function main() {
     c.addChild(g, t); c.pivot.set(-w / 2 - 26, h / 2 + 26); c.scale.set(0); L.C.addChild(c);   // pivote = punta de la cola: crece desde la cara
     P.bub = {c, t: 0, dur, w}; P.hop = 0.001;
   }
+  // al rendirse (o acabarse el reloj) el de arriba se lamenta y todos bajan las orejas antes de hundirse
+  function peekSad(L) { if (!L.peek?.length) return; const P = L.peek[0];
+    for (const Q of L.peek) if (Q.bub) Q.bub.dur = Math.min(Q.bub.dur, Q.bub.t); peekSay(L, P, ['¡NOOO!', 'MIAU…', '¡AY NO!'][lastN % 3], 0.9, '#3B6FD1'); P.hop = 0; }
   // los asomados festejan cuando por fin se usa el hechizo (uno tras otro) — AB2: los pájaros gritan de gusto
   function peekCheer(L) { if (!L.peek) return; const W = ['¡ESO!', '¡ÁNDALE!', '¡MIAU!'];
     L.peek.forEach((P, k) => setTimeout(() => { if (last === L && !L.C.destroyed) { peekSay(L, P, W[(k + lastN) % 3], 1.1, '#1E8A3C'); SFX.meow(P.i); } }, 60 + k * 170)); }
@@ -3055,7 +3058,7 @@ async function main() {
   function updatePeek(L, dt) {
     const sh = app.screen.height / hud.scale.y, t = L.t, n = L.peek.length;
     for (const P of L.peek) { const u = Math.min(1, Math.max(0, (t - 0.45 - P.i * 0.18) / 0.45)), k = u > 0 ? backOutE(u, 2) : 0;
-      const o = L.out ? Math.min(1, L.out / 0.3) : 0, y0 = sh * 0.6 - (n - 1 - P.i) * 128;
+      const o = L.out ? Math.min(1, L.sad ? Math.max(0, (L.out - 0.75) / 0.45) : L.out / 0.3) : 0, y0 = sh * 0.6 - (n - 1 - P.i) * 128;
       // al lanzar el hechizo: dos brincos de gusto (desfasados) y luego se retiran por la orilla; al rendirse se hunden
       const oc = L.cast ? Math.max(0, L.out - P.i * 0.08) : 0, jmp = L.cast && oc < 0.84 ? Math.abs(Math.sin(oc * Math.PI / 0.42)) * (oc < 0.42 ? 62 : 36) : 0, sl = L.cast ? Math.min(1, Math.max(0, (oc - 0.95) / 0.4)) : 0;
       P.g.x = -150 + k * 175 + (L.cast ? -sl * sl * 240 : -o * 120); P.g.y = y0 + Math.sin(t * 1.8 + P.i) * 5 - (L.cast ? jmp : -o * 30);
@@ -3079,7 +3082,7 @@ async function main() {
     L.t += dt; const t = L.t;
     if (L.peek) updatePeek(L, dt);
     if (L.out) { L.out += dt; const u = Math.min(1, L.out / 0.3);
-      if (L.cast) { for (const o of [L.top, L.btn, L.arrow]) o.alpha = 1 - u; L.top.scale.set(1 + 0.1 * u); if (L.out > 1.5) { L.C.destroy({children: true}); last = null; } return; }   // los asomados se quedan a festejar
+      if (L.cast || L.sad) { for (const o of [L.top, L.btn, L.arrow]) o.alpha = 1 - u; L.top.scale.set(1 + 0.1 * u); if (L.out > 1.5) { L.C.destroy({children: true}); last = null; } return; }   // los asomados se quedan a festejar
       L.C.alpha = 1 - u; L.top.scale.set(1 + 0.1 * u); if (u >= 1) { L.C.destroy({children: true}); last = null; } return; }
     const sh = app.screen.height / hud.scale.y, a = Math.max(0, backOutE(Math.min(1, t / 0.5), 2.2));
     L.top.scale.set(a); L.top.y = sh * 0.2 - (1 - Math.min(1, t / 0.35)) * 120; L.top.rotation = Math.sin(t * 2.2) * 0.015;
