@@ -472,3 +472,5 @@ export function wind(vol) {
 }
 export function gust(v = 1) { if (!ok('gust', 0.25)) return; const t = ctx.currentTime; noise(t, 0.6, 'bandpass', 420, 1.3, 0.6 * v, 0.55, 2200); tone(t, 260, 'sine', 0.08 * v, 0.5, 620); }
 export function burner(v = 0.6) { if (!ok('burn', 0.4)) return; const t = ctx.currentTime; noise(t, 0.6, 'lowpass', 700, 0.8, 0.5 * v, 0.55, 260); noise(t, 0.4, 'bandpass', 1500, 0.8, 0.16 * v, 0.36, 700); }
+// tela que se sacude: dos o tres aletazos cortos y sordos
+export function cloth(v = 1) { if (!ok('cloth', 0.08)) return; const t = ctx.currentTime; for (let i = 0; i < 3; i++) noise(t + i * 0.07, 0.09, 'bandpass', 620 - i * 110, 0.9, 0.5 * v * (1 - i * 0.27), 0.07, 260); }

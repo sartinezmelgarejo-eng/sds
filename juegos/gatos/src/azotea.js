@@ -81,6 +81,8 @@ export function createWind(D) {
   }
   // coordenadas de un punto en la columna: s = distancia a la boca (0..len), l = desvío lateral (−1..1); null = fuera
   function local(W, x, y, pad = 0) { const dx = x - W.x, dy = y - W.y, s = dx * W.ux + dy * W.uy, l = -dx * W.uy + dy * W.ux, half = W.bore / 2 + pad; return s < -20 || s > W.len || Math.abs(l) > half ? null : {s, l: l / half}; }
+  // qué tanto sopla en (x, y) para lo que solo se mece (ropa, papel picado): llega un poco más lejos que el empuje. F 0..1
+  function flow(x, y) { let B = {F: 0}; for (const W of winds) { const dx = x - W.x, dy = y - W.y, s = dx * W.ux + dy * W.uy, l = (-dx * W.uy + dy * W.ux) / (W.bore * 0.75), F = W.k * Math.min(1.2, W.v / 1500) * (1 + 0.4 * W.kick + 0.3 * W.aimK) * Math.max(0, Math.min(1, 1.55 - 1.1 * s / W.len)) * Math.max(0, Math.min(1, 1.6 - Math.abs(l))); if (s > -20 && F > B.F) B = {F: Math.min(1.3, F), ux: W.ux, uy: W.uy, l: W.up ? dx : l}; } return B; }
   // aceleración (u/s²) que da el viento a algo en (x, y) que va a (vx, vy) u/s: lo jala hacia la velocidad del aire y nunca lo frena de más
   function acc(x, y, vx, vy, pad = CAT_R * 0.5) { let ax = 0, ay = 0;
     for (const W of winds) { if (W.k < 0.05) continue; const q = local(W, x, y, pad); if (!q) continue;
@@ -125,7 +127,7 @@ export function createWind(D) {
   function thaw(W) { if (!W.frz) return; W.frz = null; W.ice.visible = false; W.kick = 1; const p = W.body.position; fx.burst('ice', p.x, p.y - 20, 10, 520, {up: 240, size: 0.7, life: 0.9}); fx.ring(p.x, p.y - 20, 150, 0xE6F8FF, 0.3); SFX.iceBreak(); }
   Matter.Events.on(engine, 'collisionStart', ev => { for (const pr of ev.pairs) { const W = pr.bodyA.wind || pr.bodyB.wind; if (!W) continue; const o = pr.bodyA.wind ? pr.bodyB : pr.bodyA, s = Math.hypot(o.velocity.x, o.velocity.y);
     if (s > 4) { W.kick = Math.max(W.kick, Math.min(1, s / 16)); SFX.clank(0.3 + Math.min(0.5, s / 30)); if (W.frz && s > 7) thaw(W); } } });
-  return {winds, make, step, anim, acc, local, clear: () => { winds.length = 0; }, freezeTo: fr => { for (const W of winds) if (!W.frz && W.body.position.x < fr) freeze(W); }, blast: (x, y, R) => { for (const W of winds) if (W.frz && Math.hypot(W.body.position.x - x, W.body.position.y - y) < R + 60) thaw(W); }, get n() { return gustN; }};
+  return {winds, make, step, anim, acc, local, flow, clear: () => { winds.length = 0; }, freezeTo: fr => { for (const W of winds) if (!W.frz && W.body.position.x < fr) freeze(W); }, blast: (x, y, R) => { for (const W of winds) if (W.frz && Math.hypot(W.body.position.x - x, W.body.position.y - y) < R + 60) thaw(W); }, get n() { return gustN; }};
 }
 
 // ---------- LA JEFA EN GLOBO ----------

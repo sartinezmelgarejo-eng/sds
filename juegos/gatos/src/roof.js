@@ -100,6 +100,17 @@ function houseLayer() {
     k.globalCompositeOperation = 'source-atop'; k.fillStyle = lin(k, 0, ty, 0, GROUND, [[0, 'rgba(255,170,150,0.22)'], [0.5, 'rgba(190,110,160,0.3)'], [1, 'rgba(90,50,110,0.5)']]); k.fillRect(x0, ty, w, h);
   });
 }
+// prendas del tendedero (fondo y primer plano): 0 sábana, 1-2 playeras, 3 pantalón, 4 calcetines
+export function clothesTex() {
+  const INK = '#40264E', cloth = (w, h, draw) => cv(w, h, k => { k.lineJoin = 'round'; k.lineWidth = 5; k.strokeStyle = INK; draw(k, w, h); });
+  const fold = (k, w, h) => { k.globalCompositeOperation = 'source-atop'; for (const u of [0.25, 0.52, 0.78]) { k.fillStyle = lin(k, w * (u - 0.07), 0, w * (u + 0.07), 0, [[0, 'rgba(60,20,70,0)'], [0.5, 'rgba(60,20,70,0.2)'], [1, 'rgba(255,255,255,0.12)']]); k.fillRect(w * (u - 0.07), 0, w * 0.14, h); } k.globalCompositeOperation = 'source-over'; };
+  return [
+    cloth(300, 240, (k, w, h) => { k.fillStyle = lin(k, 0, 0, 0, h, [[0, '#FFF6E8'], [1, '#E8C8CC']]); k.beginPath(); k.moveTo(6, 6); k.lineTo(w - 6, 6); k.lineTo(w - 10, h - 14); k.quadraticCurveTo(w * 0.75, h + 2, w * 0.5, h - 12); k.quadraticCurveTo(w * 0.25, h - 26, 10, h - 8); k.closePath(); k.fill(); fold(k, w, h); k.stroke(); }),   // sábana
+    ...[['#E8588E', '#FFE27A'], ['#3FA7B8', '#FFFFFF']].map(([a, b]) => cloth(180, 180, (k, w, h) => { k.fillStyle = lin(k, 0, 0, 0, h, [[0, shade(a, 20)], [1, shade(a, -20)]]); k.beginPath(); k.moveTo(52, 6); k.quadraticCurveTo(90, 34, 128, 6); k.lineTo(174, 40); k.lineTo(150, 76); k.lineTo(136, 64); k.lineTo(138, h - 8); k.lineTo(42, h - 8); k.lineTo(44, 64); k.lineTo(30, 76); k.lineTo(6, 40); k.closePath(); k.fill(); k.save(); k.clip(); k.fillStyle = b; k.fillRect(0, 96, w, 13); k.fillRect(0, 118, w, 6); k.restore(); fold(k, w, h); k.stroke(); })),   // playeras
+    cloth(120, 210, (k, w, h) => { k.fillStyle = lin(k, 0, 0, 0, h, [[0, '#6E86C8'], [1, '#46589A']]); k.beginPath(); k.moveTo(14, 6); k.lineTo(106, 6); k.lineTo(114, h - 8); k.lineTo(70, h - 8); k.lineTo(60, 80); k.lineTo(50, h - 8); k.lineTo(6, h - 8); k.closePath(); k.fill(); fold(k, w, h); k.stroke(); k.fillStyle = 'rgba(255,220,150,0.7)'; k.fillRect(16, 18, 88, 4); }),   // pantalón
+    cloth(84, 110, (k, w, h) => { for (const [ox, a] of [[4, '#FFB04A'], [42, '#FFB04A']]) { k.fillStyle = a; k.beginPath(); k.moveTo(ox + 4, 5); k.lineTo(ox + 26, 5); k.lineTo(ox + 26, 66); k.quadraticCurveTo(ox + 40, 98, ox + 20, 102); k.quadraticCurveTo(ox + 2, 98, ox + 4, 70); k.closePath(); k.fill(); k.stroke(); k.fillStyle = '#E5483E'; k.fillRect(ox + 6, 22, 18, 9); k.fillRect(ox + 6, 42, 18, 9); } }),   // calcetines
+  ];
+}
 // curva de un cable colgado entre (x0,y) y (x1,y): panza s
 const sag = (A, u) => ({x: A.x0 + (A.x1 - A.x0) * u, y: A.y + A.dy * u + A.s * 4 * u * (1 - u)});
 // Papel picado (banderitas caladas de colores) y tendederos con ropa: péndulos con brisa; las explosiones los sacuden. Parallax 0.45/0.6
@@ -111,24 +122,17 @@ function hangLayer(kind) {
     if (i % 2) { k.beginPath(); k.arc(60, 52, 15, 0, TAU); k.fill(); for (let a = 0; a < 8; a++) { k.beginPath(); k.ellipse(60 + Math.cos(a * TAU / 8) * 28, 52 + Math.sin(a * TAU / 8) * 28, 9, 5, a * TAU / 8, 0, TAU); k.fill(); } }
     else { k.beginPath(); k.ellipse(60, 58, 21, 17, 0, 0, TAU); k.moveTo(42, 50); k.lineTo(44, 24); k.lineTo(58, 42); k.moveTo(78, 50); k.lineTo(76, 24); k.lineTo(62, 42); k.fill(); k.globalCompositeOperation = 'source-over'; k.fillStyle = col; for (const sx of [-8, 8]) { k.beginPath(); k.arc(60 + sx, 55, 4, 0, TAU); k.fill(); } k.fillRect(56, 63, 8, 4); k.globalCompositeOperation = 'destination-out'; k.fillStyle = '#000'; }   // carita de gato
     for (let j = 0; j < 7; j++) { k.beginPath(); k.arc(15 + j * 15, 88, 4, 0, TAU); k.fill(); k.beginPath(); k.arc(15 + j * 15, 22, 3, 0, TAU); if (i % 2) k.fill(); } }));
-  const INK = '#40264E', cloth = (w, h, draw) => cv(w, h, k => { k.lineJoin = 'round'; k.lineWidth = 5; k.strokeStyle = INK; draw(k, w, h); });
-  const fold = (k, w, h) => { k.globalCompositeOperation = 'source-atop'; for (const u of [0.25, 0.52, 0.78]) { k.fillStyle = lin(k, w * (u - 0.07), 0, w * (u + 0.07), 0, [[0, 'rgba(60,20,70,0)'], [0.5, 'rgba(60,20,70,0.2)'], [1, 'rgba(255,255,255,0.12)']]); k.fillRect(w * (u - 0.07), 0, w * 0.14, h); } k.globalCompositeOperation = 'source-over'; };
-  const clothes = kind === 'paper' ? [] : [
-    cloth(300, 240, (k, w, h) => { k.fillStyle = lin(k, 0, 0, 0, h, [[0, '#FFF6E8'], [1, '#E8C8CC']]); k.beginPath(); k.moveTo(6, 6); k.lineTo(w - 6, 6); k.lineTo(w - 10, h - 14); k.quadraticCurveTo(w * 0.75, h + 2, w * 0.5, h - 12); k.quadraticCurveTo(w * 0.25, h - 26, 10, h - 8); k.closePath(); k.fill(); fold(k, w, h); k.stroke(); }),   // sábana
-    ...[['#E8588E', '#FFE27A'], ['#3FA7B8', '#FFFFFF']].map(([a, b]) => cloth(180, 180, (k, w, h) => { k.fillStyle = lin(k, 0, 0, 0, h, [[0, shade(a, 20)], [1, shade(a, -20)]]); k.beginPath(); k.moveTo(52, 6); k.quadraticCurveTo(90, 34, 128, 6); k.lineTo(174, 40); k.lineTo(150, 76); k.lineTo(136, 64); k.lineTo(138, h - 8); k.lineTo(42, h - 8); k.lineTo(44, 64); k.lineTo(30, 76); k.lineTo(6, 40); k.closePath(); k.fill(); k.save(); k.clip(); k.fillStyle = b; k.fillRect(0, 96, w, 13); k.fillRect(0, 118, w, 6); k.restore(); fold(k, w, h); k.stroke(); })),   // playeras
-    cloth(120, 210, (k, w, h) => { k.fillStyle = lin(k, 0, 0, 0, h, [[0, '#6E86C8'], [1, '#46589A']]); k.beginPath(); k.moveTo(14, 6); k.lineTo(106, 6); k.lineTo(114, h - 8); k.lineTo(70, h - 8); k.lineTo(60, 80); k.lineTo(50, h - 8); k.lineTo(6, h - 8); k.closePath(); k.fill(); fold(k, w, h); k.stroke(); k.fillStyle = 'rgba(255,220,150,0.7)'; k.fillRect(16, 18, 88, 4); }),   // pantalón
-    cloth(84, 110, (k, w, h) => { for (const [ox, a] of [[4, '#FFB04A'], [42, '#FFB04A']]) { k.fillStyle = a; k.beginPath(); k.moveTo(ox + 4, 5); k.lineTo(ox + 26, 5); k.lineTo(ox + 26, 66); k.quadraticCurveTo(ox + 40, 98, ox + 20, 102); k.quadraticCurveTo(ox + 2, 98, ox + 4, 70); k.closePath(); k.fill(); k.stroke(); k.fillStyle = '#E5483E'; k.fillRect(ox + 6, 22, 18, 9); k.fillRect(ox + 6, 42, 18, 9); } }),   // calcetines
-  ];
+  const clothes = kind === 'paper' ? [] : clothesTex();
   const lines = kind === 'paper' ? [{x0: -300, x1: 1000, y: GROUND - 1560, dy: 70, s: 150}, {x0: 1000, x1: 2500, y: GROUND - 1490, dy: -90, s: 180}, {x0: 2500, x1: 4100, y: GROUND - 1580, dy: 90, s: 160}]
     : [{x0: 330, x1: 1640, y: GROUND - 640, dy: 24, s: 60}];
   for (const L of lines) { L.b = L.v = 0;
     if (kind === 'paper') { const n = Math.round((L.x1 - L.x0) / 122); for (let i = 0; i < n; i++) { const s = new Sprite(flags[(i + lines.indexOf(L)) % 6]); s.anchor.set(0.5, 0.02); s.alpha = 0.92; c.addChild(s); items.push({s, L, u: (i + 0.5) / n, a: 0, v: 0, k: 14, ph: i * 0.55, br: 0.13}); } }
     else { let x = L.x0 + 110, j = Math.floor(r() * 5); while (x < L.x1 - 130) { const T = clothes[j++ % clothes.length], s = new Sprite(T), sc = 0.92; s.anchor.set(0.5, 0.02); s.scale.set(sc); s.tint = 0xE2C4D4; c.addChild(s); items.push({s, L, u: (x + T.width * sc / 2 - L.x0) / (L.x1 - L.x0), a: 0, v: 0, k: 9, ph: x * 0.004, br: 0.07, sc}); x += T.width * sc + 26 + r() * 40; }
       for (const px of [L.x0, L.x1]) { const p = new Graphics().roundRect(px - 9, L.y + (px === L.x1 ? L.dy : 0) - 26, 18, 700, 6).fill(0x7A4A62).stroke({color: 0x40264E, width: 4}); c.addChildAt(p, 0); } } }
-  c.update = dt => { t += dt; g.clear(); dt = Math.min(dt, 0.05);
+  c.update = (dt, flow) => { t += dt; g.clear(); dt = Math.min(dt, 0.05);
     for (const L of lines) { L.v += (-L.b * 38 - L.v * 2.2) * dt; L.b += L.v * dt; g.moveTo(L.x0, L.y); for (let i = 1; i <= 16; i++) { const p = sag(L, i / 16), w = 4 * (i / 16) * (1 - i / 16); g.lineTo(p.x, p.y + L.b * w); } g.stroke({color: kind === 'paper' ? 0x6A3A6A : 0xEAD0C8, width: 4, alpha: 0.85}); }
     const gust = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1);   // ráfagas de brisa
-    for (const o of items) { const p = sag(o.L, o.u), drive = Math.sin(t * 2.1 - o.ph) * o.br * (0.6 + gust); o.v += ((drive - o.a) * o.k - o.v * 1.6) * dt; o.a += o.v * dt; o.s.position.set(p.x, p.y + o.L.b * 4 * o.u * (1 - o.u)); o.s.rotation = o.a; o.s.scale.y = (o.sc || 1) * (1 - Math.min(0.25, Math.abs(o.a) * 0.3)); o.s.skew.x = o.v * 0.03; } };
+    for (const o of items) { const p = sag(o.L, o.u), w = flow?.(p.x, p.y + 60, kind === 'paper' ? 0.45 : 0.6), F = w ? w.F : 0, drive = Math.sin(t * 2.1 - o.ph) * o.br * (0.6 + gust) + (F > 0.02 ? (w.uy < -0.5 ? (w.l > 0 ? -1 : 1) * 1.7 : -Math.sign(w.ux) * 1.2) * F + Math.sin(t * 16 + o.ph * 5) * 0.35 * F : 0); o.v += ((drive - o.a) * (o.k + 30 * F) - o.v * (1.6 + 4 * F)) * dt; o.a += o.v * dt; o.s.position.set(p.x, p.y + o.L.b * 4 * o.u * (1 - o.u)); o.s.rotation = o.a; o.s.scale.y = (o.sc || 1) * (1 - Math.min(0.25, Math.abs(o.a) * 0.3)); o.s.skew.x = o.v * 0.03; } };
   c.jolt = (k, x) => { for (const o of items) { const dx = o.s.x - (x ?? o.s.x), q = k * Math.max(0.25, 1 - Math.abs(dx) / 1800); o.v += (Math.sign(dx) || 1) * -q * 5 * (0.7 + Math.random() * 0.6); } for (const L of lines) L.v += k * 260; };
   c.items = items; return c;
 }
@@ -178,5 +182,5 @@ export function buildRoof(birdLayer) {
   const fire = fireLayer(), city = cityLayer(), paper = hangLayer('paper'), cloth = hangLayer('cloth'), birds = birdLayer(), anim = [fire, city, paper, cloth, birds];
   const layers = [{node: duskLayer(), f: 0.12}, {node: fire, f: 0.12}, {node: city, f: 0.28}, {node: houseLayer(), f: 0.45}, {node: paper, f: 0.45}, {node: cloth, f: 0.6}, {node: parapetLayer(), f: 0.6}, {node: birds, f: 0.6}, {node: slabLayer(), f: 1}];
   const fg = new Container(), fl = roofFg(-1), fr = roofFg(1); fg.addChild(fl, fr);
-  return {layers, fg, fl, fr, update: dt => anim.forEach(a => a.update(dt)), jolt: (k, x) => anim.forEach(a => a.jolt?.(k, x)), birds, fire, cloth, paper};
+  return {layers, fg, fl, fr, update: (dt, flow) => anim.forEach(a => a.update(dt, flow)), jolt: (k, x) => anim.forEach(a => a.jolt?.(k, x)), birds, fire, cloth, paper};
 }
