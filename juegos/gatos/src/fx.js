@@ -44,6 +44,7 @@ export class FX {
     // piedritas de concreto (La Guarida) y migajas de pan/galleta (Cocina): lo que cae fuerte en el piso las avienta y rebotan
     this.T.pebble = shard([['#9A948C', '#3A3632'], ['#7E7870', '#2E2A26'], ['#B4AEA4', '#45403A']], [[10, 8], [34, 6], [42, 26], [28, 40], [8, 32]]);
     this.T.crumb = shard([['#E2B064', '#7A4A18'], ['#C88A3E', '#5E3410'], ['#F0CC8A', '#8A5A22']], [[12, 6], [30, 10], [40, 22], [34, 38], [14, 40], [6, 22]]);
+    this.T.blimp = shard([['#D8405E', '#4A1024'], ['#F4E7CF', '#5A4030'], ['#2E9C98', '#0E3A3A'], ['#F7B93E', '#5E3C0A'], ['#7A4FC0', '#24124A']], [[4, 8], [26, 3], [44, 14], [36, 30], [42, 44], [16, 38], [6, 30]]);   // trapos del globo de la Jefa
     this.puddles = [];
     this.T.canball = this.T.can; this.T.boulder = this.T.stone; this.T.tire = this.T.tinaco;   // llanta: pedazos de hule negro
     this.T.robot = this.T.can; // la aspiradora suelta pedacitos de metal

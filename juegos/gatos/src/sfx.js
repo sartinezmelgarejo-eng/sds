@@ -38,7 +38,7 @@ function tone(t, freq, type, peak, dec, bendTo) {
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // golpe según material; k = fuerza 0..1
-const ROUND = {canball: 'can', boulder: 'stone', lamp: 'can', cinder: 'stone', brickw: 'stone', tire: 'box', tinaco: 'tank'}; // piezas redondas suenan como su material
+const ROUND = {canball: 'can', boulder: 'stone', lamp: 'can', cinder: 'stone', brickw: 'stone', tire: 'box', tinaco: 'tank', blimp: 'box'}; // piezas redondas suenan como su material
 export function hit(mat, k) { mat = ROUND[mat] || mat;
   if (!ok('hit' + mat, 0.06)) return; const t = ctx.currentTime, v = 0.15 + 0.85 * Math.min(1, k);
   if (mat === 'box') { noise(t, 0.16, 'lowpass', rnd(380, 520), 1, 0.9 * v, 0.14); tone(t, rnd(90, 120), 'sine', 0.5 * v, 0.12, 60); }
@@ -459,3 +459,16 @@ export function clawSwipe() { if (!ok('claw', 0.5)) return; const t = ctx.curren
 export function glint(v = 0.5) { if (!ok('glint', 1.5)) return; const t = ctx.currentTime;
   [2637, 3136, 3951].forEach((f, i) => { tone(t + i * 0.06, f, 'sine', 0.07 * v, 0.35 + i * 0.1); tone(t + i * 0.06, f * 2.01, 'sine', 0.02 * v, 0.2); });
   noise(t, 0.25, 'highpass', 7000, 0.7, 0.03 * v, 0.22); }
+
+// ---- VIENTO de La Azotea: soplo continuo (vol 0 = se apaga suave), ráfaga al agarrar al gato y quemador del globo ----
+let wnd = null;
+export function wind(vol) {
+  if (!ctx || (!wnd && vol <= 0.01)) return;
+  if (!wnd) { const g = ctx.createGain(); g.gain.value = 0.0001; const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; n.playbackRate.value = 0.6;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = 1.1; const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.4; lg.gain.value = 160; lfo.connect(lg); lg.connect(f.frequency);
+    n.connect(f); f.connect(g); g.connect(master); n.start(); lfo.start(); wnd = {g, f, nodes: [n, lfo]}; }
+  const t = ctx.currentTime; wnd.g.gain.setTargetAtTime(Math.max(0.0001, Math.min(1.4, vol) * 0.12), t, 0.2); wnd.f.frequency.setTargetAtTime(420 + 420 * Math.min(1.4, vol), t, 0.2);
+  if (vol <= 0.01) { const w = wnd; wnd = null; setTimeout(() => { w.nodes.forEach(n => { try { n.stop(); } catch (e) {} }); w.g.disconnect(); }, 900); }
+}
+export function gust(v = 1) { if (!ok('gust', 0.25)) return; const t = ctx.currentTime; noise(t, 0.6, 'bandpass', 420, 1.3, 0.6 * v, 0.55, 2200); tone(t, 260, 'sine', 0.08 * v, 0.5, 620); }
+export function burner(v = 0.6) { if (!ok('burn', 0.4)) return; const t = ctx.currentTime; noise(t, 0.6, 'lowpass', 700, 0.8, 0.5 * v, 0.55, 260); noise(t, 0.4, 'bandpass', 1500, 0.8, 0.16 * v, 0.36, 700); }

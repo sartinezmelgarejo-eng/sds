@@ -1,6 +1,6 @@
 // Service worker (generado por scripts/build_sw.py — no editar a mano): precachea todo el juego para jugar sin internet.
 // Estrategia: caché primero. Cada despliegue genera una versión nueva del SW que vuelve a bajar todo (sin caché HTTP) y borra las cachés viejas.
-const CACHE = 'gatos-6c4c1d98cb';
+const CACHE = 'gatos-d0133fcbb7';
 const FILES = [
   './',
   './index.html',
@@ -44,7 +44,12 @@ const FILES = [
   './levels/4-2.json',
   './levels/4-3.json',
   './levels/4-4.json',
+  './levels/4-5.json',
+  './levels/4-6.json',
+  './levels/4-7.json',
+  './levels/4-8.json',
   './src/art.js',
+  './src/azotea.js',
   './src/background.js',
   './src/camera.js',
   './src/config.js',

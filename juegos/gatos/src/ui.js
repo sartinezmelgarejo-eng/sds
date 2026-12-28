@@ -278,9 +278,11 @@ export class UI {
       const t = txt(r.gold === 'new' ? '¡LATA DORADA!' : 'LATA DORADA', r.reward ? 30 : 34, r.gold === 'new' ? '#FFE27A' : '#E8D9A8'); t.anchor.set(0.5); t.y = r.reward ? 52 : 74;
       g.addChild(h, c, t); A.push({o: g, t0: 0.9 + r.stars * 0.55 + (r.reward ? 0.75 : 0.45), dur: 0.45, k: 'pop', s: 1, reward: true, y0: r.reward ? 215 : 40, halo: h}); }
     // MECHONES (nivel de cada gato, AB2): columna a la izquierda del panel; las barras se llenan después de las estrellas y al llenarse ¡NIVEL n!
-    this.furRows = [];
+    this.furRows = []; this.furFin = null;
     if (r.win && r.fur && r.fur.length && this.cats.length) {
-      const t0 = 0.9 + r.stars * 0.55 + 0.35, X = -470, BW = 190, Y0 = r.final ? -300 : 26 + (3 - r.fur.length) * 33;
+      const t0 = 0.9 + r.stars * 0.55 + 0.35, X = -470, BW = 190, Y0 = r.final ? -40 : 26 + (3 - r.fur.length) * 33;
+      // jefa vencida: los 3 gatos llenan el panel → los mechones van en su tarjetita afuera, a la izquierda (espejo de MISIONES; updFur la acomoda)
+      const n0 = B.children.length; if (r.final) { const H = 110 + r.fur.length * 66, bg = add(new Graphics().roundRect(-100, Y0 - 82, 340, H, 30).fill({color: 0x0A0B22, alpha: 0.55}).roundRect(-100, Y0 - 92, 340, H, 30).fill(0x2C3184).stroke({color: 0x1F2240, width: 8}), X, 0); A.push({o: bg, t0: t0 - 0.15, dur: 0.35, k: 'pop'}); }
       const hd = add(txt('MECHONES', 28, '#FFD9A8'), X - 75, Y0 - 58); hd.anchor.set(0, 0.5);
       if (this.furTex) { const ic = add(new Sprite(this.furTex), X - 75 + hd.width + 28, Y0 - 62); ic.anchor.set(0.5); ic.rotation = 0.2; A.push({o: ic, t0: t0, dur: 0.35, k: 'pop', s: 0.36}); } A.push({o: hd, t0: t0 - 0.1, dur: 0.3, k: 'pop'});
       r.fur.forEach((f, j) => { const row = add(new Container(), X, Y0 + j * 66), c = this.cats[f.i];
@@ -291,6 +293,7 @@ export class UI {
         const plus = txt('+' + f.n, 30, '#FFE27A'); plus.anchor.set(1, 0.5); plus.position.set(BW + 10, -20); row.addChild(plus);
         const F = {row, fill, lvT, face, f, t0: t0 + 0.2 + j * 0.22, BW, lv: 0, cur: f.from, pop: 0};
         this.furRows.push(F); this.furDraw(F); A.push({o: row, t0: t0 + j * 0.12, dur: 0.35, k: 'pop'}); });
+      if (r.final) this.furFin = B.children.slice(n0).map(o => ({o, dx: o.x - X}));
     }
     // MISIONES (AB2): tarjeta que entra por la derecha, fuera del panel, con las misiones que avanzaron en este intento; las barritas se llenan
     // después de las estrellas y si una se cumple: barra verde, palomita que salta, chispas y campanita. Las de la semana van en morado con cofrecito.
@@ -364,7 +367,8 @@ export class UI {
   furDraw(F) { const X = F.f.xp, l = this.furLvOf(F.cur, X), max = l >= X.length, a = X[l - 1], b = X[l] ?? a, k = max ? 1 : (F.cur - a) / (b - a);
     if (l !== F.lv) { if (F.lv) { F.pop = 0.45; SFX.star(2); this.burst(F.row.x + 100, F.row.y); } F.lv = l; F.lvT.text = max ? 'NIVEL MÁX' : (F.lv0 ? '¡NIVEL ' + l + '!' : 'NIVEL ' + l); F.lvT.style.fill = max ? '#FFB020' : F.lv0 ? '#A8F06A' : '#FFFFFF'; } F.lv0 = F.lv0 || l;
     F.fill.clear(); if (k > 0.01) F.fill.roundRect(12, 4, (F.BW - 4) * k, 20, 10).fill(max ? 0xFFB020 : 0xFFC46A).roundRect(16, 6, Math.max(0, (F.BW - 12) * k), 6, 3).fill({color: 0xFFFFFF, alpha: 0.45}); }
-  updFur(t, dt) { for (const F of this.furRows || []) { const u = clamp01((t - F.t0) / 0.9), e = 1 - Math.pow(1 - u, 2), cur = F.f.from + (F.f.to - F.f.from) * e;
+  updFur(t, dt) { if (this.furFin) { const x = -Math.min(868, this.app.screen.width / 2 / this.box.scale.x - 114); for (const q of this.furFin) q.o.x = x + q.dx; }
+    for (const F of this.furRows || []) { const u = clamp01((t - F.t0) / 0.9), e = 1 - Math.pow(1 - u, 2), cur = F.f.from + (F.f.to - F.f.from) * e;
       if (u > 0 && Math.abs(cur - F.cur) > 0.01) { F.cur = cur; this.furDraw(F); if (!F.tick || t - F.tick > 0.09) { F.tick = t; SFX.pop?.(); } }
       if (F.pop > 0) { F.pop = Math.max(0, F.pop - dt); const p = F.pop / 0.45; F.lvT.scale.set(1 + Math.sin(p * Math.PI) * 0.5); F.face.y = 14 - Math.sin(p * Math.PI) * 26; F.face.rotation = Math.sin(p * Math.PI * 2) * 0.2; } } }
   updateCan(c, t, dt) {
