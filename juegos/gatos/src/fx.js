@@ -18,6 +18,9 @@ export class FX {
       wood: shard([['#D89A58', '#4E2A0E'], ['#B57437', '#3E200A'], ['#E8B47A', '#5A3212']], [[2, 18], [46, 12], [46, 26], [4, 32]]),
       pot: shard([['#E07B45', '#5A220A'], ['#C8602F', '#4A1C08'], ['#F29A62', '#6A2A10'], ['#4FAE3A', '#2A5A18']], [[10, 4], [44, 14], [30, 44], [4, 30]]),
       stone: shard([['#B5B1A8', '#3B3935'], ['#8E8A82', '#2E2C29'], ['#7FA850', '#3A5A20']], [[8, 6], [40, 4], [46, 34], [22, 46], [2, 30]]),
+      cinder: shard([['#C6C8D2', '#33353F'], ['#9A9DAA', '#2A2C36'], ['#DADCE4', '#454854']], [[8, 6], [40, 4], [46, 34], [22, 46], [2, 30]]),
+      brickw: shard([['#D0694A', '#4A1A14'], ['#A8452F', '#3A120C'], ['#EAD9C4', '#5A4030']], [[4, 12], [42, 6], [46, 30], [8, 38]]),
+      tinaco: shard([['#565C74', '#0C0D18'], ['#30344A', '#0C0D18'], ['#8A92AE', '#1C1F30']], [[6, 6], [44, 14], [34, 44], [10, 32]]),
       smoke: [tex(96, 96, (k) => { const g = k.createRadialGradient(48, 44, 4, 48, 48, 46); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.6, 'rgba(240,235,228,0.8)'); g.addColorStop(1, 'rgba(230,225,215,0)'); k.fillStyle = g; k.beginPath(); k.arc(48, 48, 46, 0, 7); k.fill(); })],
       star: [tex(48, 48, (k) => { k.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 9 : 22; k.lineTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r); } k.closePath(); k.fillStyle = '#FFE680'; k.fill(); })],
     };
@@ -42,7 +45,7 @@ export class FX {
     this.T.pebble = shard([['#9A948C', '#3A3632'], ['#7E7870', '#2E2A26'], ['#B4AEA4', '#45403A']], [[10, 8], [34, 6], [42, 26], [28, 40], [8, 32]]);
     this.T.crumb = shard([['#E2B064', '#7A4A18'], ['#C88A3E', '#5E3410'], ['#F0CC8A', '#8A5A22']], [[12, 6], [30, 10], [40, 22], [34, 38], [14, 40], [6, 22]]);
     this.puddles = [];
-    this.T.canball = this.T.can; this.T.boulder = this.T.stone;
+    this.T.canball = this.T.can; this.T.boulder = this.T.stone; this.T.tire = this.T.tinaco;   // llanta: pedazos de hule negro
     this.T.robot = this.T.can; // la aspiradora suelta pedacitos de metal
   }
   burst(kind, x, y, n, speed, opts = {}) {

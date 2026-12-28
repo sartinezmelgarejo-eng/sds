@@ -38,7 +38,7 @@ function tone(t, freq, type, peak, dec, bendTo) {
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 // golpe según material; k = fuerza 0..1
-const ROUND = {canball: 'can', boulder: 'stone', lamp: 'can'}; // piezas redondas suenan como su material
+const ROUND = {canball: 'can', boulder: 'stone', lamp: 'can', cinder: 'stone', brickw: 'stone', tire: 'box', tinaco: 'tank'}; // piezas redondas suenan como su material
 export function hit(mat, k) { mat = ROUND[mat] || mat;
   if (!ok('hit' + mat, 0.06)) return; const t = ctx.currentTime, v = 0.15 + 0.85 * Math.min(1, k);
   if (mat === 'box') { noise(t, 0.16, 'lowpass', rnd(380, 520), 1, 0.9 * v, 0.14); tone(t, rnd(90, 120), 'sine', 0.5 * v, 0.12, 60); }
@@ -47,6 +47,7 @@ export function hit(mat, k) { mat = ROUND[mat] || mat;
   else if (mat === 'wood' || mat === 'tnt') { noise(t, 0.12, 'bandpass', rnd(600, 800), 1.2, 0.8 * v, 0.1); tone(t, rnd(150, 190), 'triangle', 0.45 * v, 0.14, 90); }
   else if (mat === 'pot') { tone(t, rnd(700, 900), 'triangle', 0.3 * v, 0.12); noise(t, 0.08, 'bandpass', 1600, 1.5, 0.35 * v, 0.06); }
   else if (mat === 'stone') { noise(t, 0.14, 'lowpass', rnd(500, 700), 1, 0.9 * v, 0.12); tone(t, rnd(70, 95), 'sine', 0.7 * v, 0.18, 45); }
+  else if (mat === 'tank') { tone(t, rnd(118, 140), 'sine', 0.8 * v, 0.4, 82); tone(t, rnd(250, 290), 'triangle', 0.3 * v, 0.22, 190); noise(t, 0.12, 'lowpass', 520, 1.5, 0.5 * v, 0.1); }   // tinaco lleno: "bom" hueco
   else if (mat === 'mouse') { tone(t, rnd(700, 900), 'square', 0.08 * v, 0.09, 1400); }
   else { noise(t, 0.12, 'lowpass', 300, 1, 0.6 * v, 0.1); }
 }
@@ -56,6 +57,7 @@ export function breakSfx(mat) { mat = ROUND[mat] || mat;
   else if (mat === 'jar') { noise(t, 0.4, 'highpass', 2500, 0.7, 0.6, 0.35); for (let i = 0; i < 6; i++) tone(t + i * 0.035 + Math.random() * 0.03, rnd(2000, 5200), 'sine', 0.12, rnd(0.1, 0.3)); }
   else if (mat === 'wood') { noise(t, 0.4, 'bandpass', 1100, 0.9, 0.9, 0.32, 350); for (let i = 0; i < 3; i++) noise(t + i * 0.06, 0.06, 'bandpass', rnd(1500, 2500), 2, 0.4, 0.05); }
   else if (mat === 'pot') { noise(t, 0.3, 'bandpass', 1800, 0.8, 0.7, 0.25, 500); for (let i = 0; i < 5; i++) tone(t + i * 0.04 + Math.random() * 0.03, rnd(600, 1400), 'triangle', 0.12, rnd(0.06, 0.14)); }
+  else if (mat === 'tank') { noise(t, 0.3, 'bandpass', 700, 0.8, 0.8, 0.25, 220); tone(t, 130, 'sine', 0.9, 0.5, 48); noise(t + 0.05, 0.9, 'lowpass', 1500, 0.7, 0.7, 0.8, 260); }
   else if (mat === 'stone') { noise(t, 0.6, 'lowpass', 700, 0.8, 1.0, 0.5, 150); tone(t, 60, 'sine', 0.8, 0.4, 30); for (let i = 0; i < 4; i++) noise(t + 0.08 + i * 0.07, 0.08, 'bandpass', rnd(800, 1600), 2, 0.3, 0.06); }
   else if (mat === 'can' || mat === 'robot') { [380, 960, 1870, 2900].forEach((f, i) => tone(t, f * rnd(0.95, 1.05), 'triangle', 0.3 / (i + 1), 0.7 - i * 0.12)); noise(t, 0.3, 'bandpass', 1800, 1, 0.4, 0.25, 600); }
 }
@@ -136,6 +138,13 @@ const THEMES = {
             12, null, null, 16, null, 15, 12, null, 11, null, 8, null, null, null, null, null,
             9, null, 12, null, 16, null, 17, 16, 15, null, 16, null, 12, null, null, null,
             14, null, 12, 11, 9, null, 8, null, 4, null, 8, null, 9, null, null, null]},
+  // 4 Azotea = atardecer con aire de son: silbido arriba, bajo que camina, tonalidad mayor con la subdominante menor de los boleros
+  4: {bpm: 112, lead: 'whistle', walk: true,
+      ch: [[0, 4, 7], [0, 4, 7], [-7, -3, 0], [-7, -4, 0], [0, 4, 7], [-3, 1, 4], [-5, -1, 2], [0, 4, 7]],
+      mel: [12, null, 16, 19, null, 16, 19, null, 21, 19, 16, null, 12, null, null, null,
+            17, null, 21, 24, null, 21, 17, null, 20, null, 17, 20, 17, null, null, null,
+            19, null, 16, 19, null, 24, 23, null, 21, null, 25, null, 21, 19, null, null,
+            17, 16, 14, null, 11, null, 14, 17, 16, null, 12, null, 12, null, null, null]},
 };
 function whistle(t, f, peak, out) { // silbido: seno con vibrato y ataque suave
   const o = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain();

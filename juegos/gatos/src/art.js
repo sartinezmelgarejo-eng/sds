@@ -417,6 +417,87 @@ const ART = (() => {
     ctx.restore();
   }
 
+  // ---------- MUNDO 4: LA AZOTEA ----------
+  // Tabicón (= lata): blocks de concreto pegados con mezcla a lo largo de la pieza; los gruesos dejan ver sus huecos
+  function cinder(ctx, x, y, w, h, opt = {}) {
+    const {damage = 0, seed = 5} = opt, R = rng(seed * 61 + 7), hor = w >= h, L = hor ? w : h, T = hor ? h : w, n = Math.max(1, Math.round(L / (T * 1.7))), s = L / n;
+    ctx.save(); rr(ctx, x, y, w, h, 5); ctx.fillStyle = '#5C606B'; ctx.fill();
+    ctx.save(); rr(ctx, x, y, w, h, 5); ctx.clip();
+    for (let i = 0; i < n; i++) {
+      const bx = hor ? x + i * s : x, by = hor ? y : y + i * s, bw = hor ? s : w, bh = hor ? h : s, g = 1.5, c = 178 + R() * 22 | 0;
+      rr(ctx, bx + g, by + g, bw - g * 2, bh - g * 2, 4); ctx.fillStyle = lin(ctx, bx, by, bx + bw * 0.5, by + bh, [[0, `rgb(${c + 22},${c + 22},${c + 28})`], [0.5, `rgb(${c - 14},${c - 13},${c - 5})`], [1, `rgb(${c - 62},${c - 60},${c - 48})`]]); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(bx + 5, by + 3, bw - 10, 3); ctx.fillRect(bx + 3, by + 5, 2.5, bh - 10);
+      if (T >= 56) { const k = bw >= bh ? 2 : 1, m = k === 2 ? 1 : 2; // huecos del block (con luz en el labio de abajo)
+        for (let a = 0; a < k; a++) for (let b = 0; b < m; b++) { const hw = bw / k * 0.56, hh = bh / m * 0.54, hx = bx + bw / k * (a + 0.5) - hw / 2, hy = by + bh / m * (b + 0.5) - hh / 2;
+          rr(ctx, hx, hy, hw, hh, 6); ctx.fillStyle = lin(ctx, 0, hy, 0, hy + hh, [[0, '#23252E'], [1, '#484C58']]); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(hx + 5, hy + hh + 1); ctx.lineTo(hx + hw - 5, hy + hh + 1); ctx.stroke(); } }
+    }
+    for (let i = 0; i < w * h / 170; i++) { ctx.fillStyle = `rgba(${R() < 0.6 ? '40,42,52' : '245,245,250'},${0.12 + R() * 0.18})`; ctx.beginPath(); ctx.arc(x + R() * w, y + R() * h, 0.7 + R() * 1.5, 0, TAU); ctx.fill(); }
+    cracks(ctx, x, y, w, h, damage, seed, 'rgba(25,26,34,0.95)', 'rgba(255,255,255,0.55)');
+    ctx.restore(); rr(ctx, x, y, w, h, 5); ctx.lineWidth = 3; ctx.strokeStyle = '#2E303A'; ctx.stroke(); ctx.restore();
+  }
+  // Pretil de tabique (repisas y terrazas fijas): hiladas de tabique rojo, aplanado de color descarapelado y corona plana de cemento
+  const PAINT = ['#E8588E', '#2FA7A0', '#F0B030', '#5B7FD8'];
+  function brickw(ctx, x, y, w, h, opt = {}) {
+    const {seed = 7} = opt, R = rng(seed * 47 + 19), cap = Math.min(16, h * 0.45);
+    ctx.save(); rr(ctx, x, y, w, h, 5); ctx.fillStyle = '#8E8377'; ctx.fill();
+    ctx.save(); rr(ctx, x, y, w, h, 5); ctx.clip();
+    const BH = 22, BW = 52;
+    for (let ry = y + cap, row = 0; ry < y + h; ry += BH, row++) for (let rx = x - (row % 2) * BW / 2; rx < x + w; rx += BW) {
+      const c = R() * 26 | 0; rr(ctx, rx + 1.5, ry + 1.5, BW - 3, BH - 3, 3); ctx.fillStyle = lin(ctx, 0, ry, 0, ry + BH, [[0, `rgb(${206 + c},${104 + c},${74 + c * 0.6})`], [1, `rgb(${150 + c},${62 + c * 0.6},${46 + c * 0.4})`]]); ctx.fill();
+      ctx.fillStyle = 'rgba(255,230,200,0.28)'; ctx.fillRect(rx + 4, ry + 3, BW - 9, 2.5); }
+    if (h > 90) { // aplanado pintado: cubre casi todo y deja asomar el tabique en manchones
+      const col = PAINT[seed % PAINT.length], holes = []; for (let i = 0; i < Math.max(2, w * h / 26000); i++) holes.push([x + R() * w, y + cap + R() * (h - cap), 26 + R() * 34]);
+      holes.push([x + R() * w * 0.3, y + h, 60]); holes.push([x + w - R() * w * 0.2, y + h * 0.9, 48]);
+      const blob = (hx, hy, r, q) => { const R2 = rng(q + 3); ctx.moveTo(hx + r, hy); for (let a = 1; a <= 11; a++) { const t = a / 11 * TAU, k = a === 11 ? r : r * (0.68 + R2() * 0.5); ctx.lineTo(hx + Math.cos(t) * k, hy + Math.sin(t) * k * 0.8); } ctx.closePath(); };
+      ctx.beginPath(); ctx.rect(x, y + cap, w, h); holes.forEach(([a, b, r], i) => blob(a, b, r, i * 17 + seed)); ctx.fillStyle = lin(ctx, x, y, x + w * 0.4, y + h, [[0, shade(col, 26)], [1, shade(col, -34)]]); ctx.fill('evenodd');
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(245,238,225,0.75)'; ctx.beginPath(); holes.forEach(([a, b, r], i) => blob(a, b, r, i * 17 + seed)); ctx.stroke();
+      for (let i = 0; i < w / 60; i++) { const sx = x + R() * w; ctx.fillStyle = lin(ctx, 0, y + cap, 0, y + cap + 70 + R() * 60, [[0, 'rgba(50,30,50,0.22)'], [1, 'rgba(50,30,50,0)']]); ctx.fillRect(sx, y + cap, 5 + R() * 9, 130); } // escurridos de lluvia
+    }
+    ctx.fillStyle = lin(ctx, 0, y, 0, y + h, [[0, 'rgba(30,10,40,0)'], [0.6, 'rgba(30,10,40,0.05)'], [1, 'rgba(30,10,40,0.28)']]); ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(40,15,40,0.3)'; ctx.fillRect(x, y + cap, w, 6);
+    ctx.restore();
+    rr(ctx, x - 2, y, w + 4, cap, 4); ctx.fillStyle = lin(ctx, 0, y, 0, y + cap, [[0, '#F1E8DA'], [1, '#A79C90']]); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#3A2A2A'; ctx.stroke();
+    rr(ctx, x, y, w, h, 5); ctx.lineWidth = 3; ctx.strokeStyle = '#3A2028'; ctx.stroke(); ctx.restore();
+  }
+  // Tinaco (bloque pesado lleno de agua): cilindro negro con costillas, tapa redonda y franja clara; al dañarse gotea por las grietas
+  function tinaco(ctx, x, y, w, h, opt = {}) {
+    const {damage = 0, seed = 5} = opt, cap = h * 0.2, b = Math.min(12, h * 0.07);
+    const body = () => { ctx.beginPath(); ctx.moveTo(x, y + cap + 8); ctx.quadraticCurveTo(x, y + cap * 0.72, x + w * 0.2, y + cap * 0.56); ctx.lineTo(x + w * 0.8, y + cap * 0.56); ctx.quadraticCurveTo(x + w, y + cap * 0.72, x + w, y + cap + 8); ctx.lineTo(x + w, y + h - b); ctx.quadraticCurveTo(x + w, y + h, x + w - b, y + h); ctx.lineTo(x + b, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - b); ctx.closePath(); };
+    ctx.save();
+    rr(ctx, x + w * 0.33, y, w * 0.34, cap * 0.8, 7); ctx.fillStyle = lin(ctx, x + w * 0.33, 0, x + w * 0.67, 0, [[0, '#4E5468'], [0.35, '#8088A0'], [1, '#22253A']]); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#11131F'; ctx.stroke();
+    body(); ctx.fillStyle = lin(ctx, x, 0, x + w, 0, [[0, '#33374C'], [0.24, '#7C84A0'], [0.42, '#434860'], [1, '#151726']]); ctx.fill();
+    ctx.save(); body(); ctx.clip();
+    for (let i = 0; i < 4; i++) { const yy = y + cap + (h - cap) * (0.12 + i * 0.235); ctx.fillStyle = 'rgba(8,8,20,0.6)'; ctx.fillRect(x, yy, w, 5); ctx.fillStyle = 'rgba(200,210,240,0.28)'; ctx.fillRect(x, yy + 5, w, 3); }
+    const ly = y + cap + (h - cap) * 0.4, lh = (h - cap) * 0.2; ctx.fillStyle = lin(ctx, x, 0, x + w, 0, [[0, '#9CC7E8'], [0.25, '#EAF7FF'], [1, '#4A78A8']]); ctx.fillRect(x, ly, w, lh); // franja con gota (es agua)
+    ctx.save(); ctx.translate(x + w / 2, ly + lh * 0.5); ctx.scale(lh / 40, lh / 40); ctx.fillStyle = '#2B7BC8'; ctx.beginPath(); ctx.moveTo(0, -17); ctx.bezierCurveTo(8, -5, 12, 2, 12, 7); ctx.arc(0, 7, 12, 0, Math.PI); ctx.bezierCurveTo(-12, 2, -8, -5, 0, -17); ctx.fill(); ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(ctx, x + w * 0.14, y + cap, w * 0.09, h - cap - 14, 5); ctx.fill();
+    cracks(ctx, x, y + cap, w, h - cap, damage, seed, 'rgba(4,4,12,0.95)', 'rgba(150,215,255,0.8)');
+    if (damage) { const R = rng(seed * 7 + 1); for (let i = 0; i < damage * 2; i++) { const dx = x + w * (0.2 + R() * 0.6), dy = y + h * (0.35 + R() * 0.3), dl = h * (0.15 + R() * 0.3); ctx.fillStyle = lin(ctx, 0, dy, 0, dy + dl, [[0, 'rgba(150,215,255,0.9)'], [1, 'rgba(150,215,255,0.1)']]); rr(ctx, dx, dy, 5, dl, 2.5); ctx.fill(); } } // chorritos
+    ctx.restore(); body(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#0C0D18'; ctx.stroke(); ctx.restore();
+  }
+  // Llanta vieja acostada de canto (= roca que rueda): dibujo de piso, cara blanca y rin con rayos (se nota que gira)
+  function tire(ctx, x, y, d, opt = {}) {
+    const {damage = 0, seed = 5} = opt, r = d / 2, cx = x + r, cy = y + r, circ = k => { ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, TAU); };
+    ctx.save(); circ(0.97); ctx.fillStyle = rad(ctx, cx - r * 0.35, cy - r * 0.4, r * 0.1, r * 1.4, [[0, '#6A6D7C'], [0.5, '#3A3C49'], [1, '#17181F']]); ctx.fill();
+    ctx.lineWidth = r * 0.13; ctx.strokeStyle = '#15161D'; ctx.setLineDash([r * 0.16, r * 0.1]); circ(0.93); ctx.stroke(); ctx.setLineDash([]);   // taquitos del dibujo
+    circ(0.7); ctx.lineWidth = r * 0.09; ctx.strokeStyle = '#E9E4D8'; ctx.stroke(); circ(0.52); ctx.fillStyle = lin(ctx, x, y, x + d, y + d, [[0, '#D9DEE8'], [1, '#6A7180']]); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#1B1C24'; ctx.stroke();
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.3; ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * r * 0.3, cy + Math.sin(a) * r * 0.3, r * 0.13, r * 0.09, a, 0, TAU); ctx.fillStyle = '#24262F'; ctx.fill(); }
+    circ(0.1); ctx.fillStyle = '#C0392B'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); circ(0.97); ctx.clip(); cracks(ctx, x, y, d, d, damage, seed, 'rgba(235,235,245,0.75)', 'rgba(0,0,0,0.6)'); ctx.restore();
+    circ(0.97); ctx.lineWidth = 3; ctx.strokeStyle = '#0D0E14'; ctx.stroke(); ctx.restore();
+  }
+  // Gorro de periódico (de albañil): barquito de papel con renglones de tinta
+  function paperHat(ctx, x, y, r) {
+    ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round'; const W = r * 0.86, H = r * 0.62;
+    const tri = () => { ctx.beginPath(); ctx.moveTo(-W * 0.72, 0); ctx.lineTo(0, -H); ctx.lineTo(W * 0.72, 0); ctx.closePath(); };
+    tri(); ctx.fillStyle = lin(ctx, -W, -H, W, 0, [[0, '#FFFDF2'], [1, '#CFC8B4']]); ctx.fill();
+    ctx.save(); tri(); ctx.clip(); ctx.fillStyle = 'rgba(50,50,70,0.4)'; for (let i = 0; i < 4; i++) ctx.fillRect(-W, -H * 0.68 + i * H * 0.15, W * 0.94, H * 0.055); ctx.fillStyle = 'rgba(60,40,60,0.16)'; ctx.fillRect(0, -H, W, H); ctx.fillStyle = 'rgba(50,50,70,0.35)'; for (let i = 0; i < 4; i++) ctx.fillRect(W * 0.08, -H * 0.62 + i * H * 0.15, W, H * 0.05); ctx.restore();
+    tri(); ctx.lineWidth = r * 0.07; ctx.strokeStyle = '#2B2F45'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-W, -H * 0.12); ctx.quadraticCurveTo(0, -H * 0.38, W, -H * 0.12); ctx.lineTo(W * 0.76, r * 0.14); ctx.quadraticCurveTo(0, -r * 0.04, -W * 0.76, r * 0.14); ctx.closePath(); ctx.fillStyle = lin(ctx, 0, -H * 0.3, 0, r * 0.14, [[0, '#FFFFFA'], [1, '#D8D1BE']]); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(50,50,70,0.5)'; for (let i = -3; i <= 3; i++) ctx.fillRect(i * W * 0.22 - W * 0.08, -H * 0.17 + Math.abs(i) * H * 0.045, W * 0.15, H * 0.06);
+    ctx.restore();
+  }
+
   // Aspiradora robot (jefe final): disco visto de lado, defensa, luces rojas, cepillo. damage 0..3 = abolladuras/chispas
   function robot(ctx, x, y, w, h, opt = {}) {
     const {damage = 0, seed = 9, led = '#FF3B3B'} = opt;
@@ -579,6 +660,7 @@ const ART = (() => {
     const hatTilt = (x, y, f, dent = true) => { ctx.save(); ctx.translate(x, y); ctx.rotate(bruise >= 2 ? 0.28 : bruise ? 0.1 : 0); if (bruise >= 2) ctx.translate(r * 0.08, -r * 0.03); f(); if (bruise && dent) dents(ctx, r, bruise); ctx.restore(); };
     if (opt.hat === 'none') {} // perdió el gorro de un golpe (sale volando aparte)
     else if (opt.hat === 'miner') hatTilt(0, -r * 0.6, () => minerHat(ctx, 0, 0, r));
+    else if (opt.hat === 'paper') hatTilt(0, -r * 0.66, () => paperHat(ctx, 0, 0, r));
     else if (opt.hat === 'acorn') hatTilt(0, -r * 0.62, () => acornCap(ctx, 0, 0, r));
     else if (kind === 'thimble') hatTilt(0, -r * 0.62, () => thimble(ctx, 0, 0, r));
     if (kind === 'boss' && opt.hat !== 'none') hatTilt(0, -r * 0.82, () => crown(ctx, 0, 0, r), false); // la corona solo se ladea
@@ -596,7 +678,7 @@ const ART = (() => {
     ctx.restore();
   }
   // solo el gorro (el que sale volando cuando un ratón queda muy golpeado), con sus abolladuras
-  function hat(ctx, x, y, r, which) { ctx.save(); ctx.translate(x, y); ({miner: minerHat, acorn: acornCap, thimble, crown})[which](ctx, 0, 0, r); if (which !== 'crown') dents(ctx, r, 2); ctx.restore(); }
+  function hat(ctx, x, y, r, which) { ctx.save(); ctx.translate(x, y); ({miner: minerHat, acorn: acornCap, paper: paperHat, thimble, crown})[which](ctx, 0, 0, r); if (which !== 'crown') dents(ctx, r, 2); ctx.restore(); }
   function thimble(ctx, x, y, r) {
     ctx.save(); ctx.translate(x, y);
     ctx.beginPath(); ctx.moveTo(-r * 0.62, r * 0.18); ctx.quadraticCurveTo(-r * 0.62, -r * 0.62, 0, -r * 0.66); ctx.quadraticCurveTo(r * 0.62, -r * 0.62, r * 0.62, r * 0.18); ctx.closePath();
@@ -871,7 +953,7 @@ const ART = (() => {
     ctx.lineWidth = r * 0.14; ctx.strokeStyle = '#1F2240'; ctx.stroke(); ctx.restore();
   }
 
-  return {HATS, catHat, ball, rr, lin, rad, rng, shade, contactShadow, cardboard, cuetes, rocket, jar, can, plank, pot, lamp, stone, wall, robot, mouse, hat, buildCatSprite, slingshotBack, slingshotFront, band, strokedText, button, star, TAU};
+  return {HATS, catHat, ball, rr, lin, rad, rng, shade, contactShadow, cardboard, cuetes, rocket, jar, can, plank, pot, lamp, stone, wall, cinder, brickw, tinaco, tire, robot, mouse, hat, buildCatSprite, slingshotBack, slingshotFront, band, strokedText, button, star, TAU};
 })();
 
 export default ART;

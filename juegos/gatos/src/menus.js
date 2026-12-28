@@ -162,7 +162,7 @@ export class Menus {
     const wOpen = worldOpen(page);
     const tStars = recs.reduce((s, r) => s + (r?.stars || 0), 0);
     this.item(txt('MUNDO ' + (page + 1), 54, '#C9D2FF'), W / 2, 150, 2.3);
-    this.item(txt(wd.name, 120, page === 1 ? '#A8F06A' : page === 2 ? '#FF8A7A' : '#FFE27A'), W / 2, 250, 2.36, 'drop');
+    this.item(txt(wd.name, 120, page === 1 ? '#A8F06A' : page === 2 ? '#FF8A7A' : page === 3 ? '#FFB06A' : '#FFE27A'), W / 2, 250, 2.36, 'drop');
     this.btn(this.T.back, () => this.showTitle(true), 0.62, 110, 110, 2.3);
     const hb = this.btn(this.T.hatBtn, () => { SFX.whoosh(); this.showHats('select'); }, 0.62, 300, 110, 2.35, this.newHats().length > 0);
     // recién cobrados MECHONES (misiones/torre/¡apachurra!): bolita de pelo con "+n" que cae junto al armario de sombreros (ahí se ve el nivel) y el botón late
@@ -255,7 +255,7 @@ export class Menus {
     const prevLast = page > 0 ? WS[page - 1].levels[WS[page - 1].levels.length - 1] : '';
     const nxt = WS[page + 1], foot = !wOpen ? `GANA LA ${prevLast} PARA ABRIR ${wd.name}`
       : nxt ? (worldOpen(page + 1) ? `MUNDO ${page + 2} · ${nxt.name}  ▶` : `GANA LA ${lv[lv.length - 1]} PARA ABRIR ${nxt.name}`)
-      : '¡LA RATA JEFA TE ESPERA EN SU ASPIRADORA ROBOT!';
+      : '¡LA JEFA SE ESCAPÓ POR LOS TEJADOS!';
     const w2 = this.item(txt(foot, 46, '#A8F06A'), W / 2, 1400, 3.0); w2.alpha = 0.9;
     this.soundBtn(W - 110, H - 110, 3.0);
     this.panicBtn(W - 300, H - 110, 3.05);

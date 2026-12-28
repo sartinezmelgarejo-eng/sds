@@ -4,10 +4,11 @@ import {Sprite, Texture, Container} from '../vendor/pixi.min.mjs';
 import ART from './art.js';
 import * as SFX from './sfx.js';
 import {BOUNDS, GROUND, LEVEL_W} from './config.js';
+import {buildRoof} from './roof.js';
 const {rr, lin, rad, rng, shade, TAU} = ART;
 
 // Pinta en coords de mundo dentro del rectángulo (x0,y0,w,h) a resolución res -> Sprite colocado en el mundo
-function bake(x0, y0, w, h, res, draw) {
+export function bake(x0, y0, w, h, res, draw) {
   const c = document.createElement('canvas');
   c.width = Math.ceil(w * res); c.height = Math.ceil(h * res);
   const ctx = c.getContext('2d'); ctx.scale(res, res); ctx.translate(-x0, -y0); draw(ctx);
@@ -908,6 +909,7 @@ function lairFg(side) {
 }
 
 export function buildBackground(theme = 'kitchen') {
+  if (theme === 'roof') return buildRoof(birdLayer);
   if (theme === 'lair') {
     const lamps = lampLayer(), crates = cratesLayer(), bats = batLayer();
     const layers = [{node: lairWallLayer(), f: 0.35}, {node: bats, f: 0.35}, {node: lamps, f: 0.35}, {node: crates, f: 0.65}, {node: concreteLayer(), f: 1}];

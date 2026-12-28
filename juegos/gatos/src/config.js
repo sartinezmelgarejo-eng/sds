@@ -19,8 +19,10 @@ export const SLING = {x: 640, h: 320}; // resortera: base en (x, GROUND), alto h
 export const WORLDS = [
   {name: 'LA COCINA', levels: ['1-1', '1-2', '1-3', '1-4', '1-5', '1-6', '1-7', '1-8']},
   {name: 'EL JARDÍN', levels: ['2-1', '2-2', '2-3', '2-4', '2-5', '2-6', '2-7', '2-8']},
-  {name: 'LA GUARIDA', levels: ['3-1', '3-2', '3-3', '3-4', '3-5', '3-6']}, // 3-6 = jefe final: Rata Jefa en su aspiradora robot
+  {name: 'LA GUARIDA', levels: ['3-1', '3-2', '3-3', '3-4', '3-5', '3-6']}, // 3-6 = la Rata Jefa en su aspiradora robot
+  {name: 'LA AZOTEA', levels: ['4-1', '4-2', '4-3', '4-4']}, // la Jefa se escapó por los tejados con la última lata
 ];
+export const BOSS_LV = '3-6';   // panel ¡JEFA VENCIDA!, fanfarria; no entra al reto del día
 export const LEVELS = WORLDS.flatMap(w => w.levels);
 
 export const CATS = {
